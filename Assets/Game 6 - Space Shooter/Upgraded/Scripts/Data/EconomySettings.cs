@@ -12,7 +12,7 @@ namespace SpaceShooter
         public int survivalPointsPerSecond = 10;
 
         [Header("Money")]
-        public float moneyPerScore = 0.1f;
+        public float moneyPerScore = 0.06f;
 
         [Header("XP")]
         public int firstLevelXp = 5;

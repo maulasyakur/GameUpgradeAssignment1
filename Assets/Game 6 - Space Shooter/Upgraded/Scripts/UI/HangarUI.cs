@@ -13,6 +13,8 @@ namespace SpaceShooter
         private UIFactory ui;
         private Transform root;
         private Tab tab = Tab.Shop;
+        private ScrollRect listScroll;
+        private float listScrollPosition = 1f; // 1 = top
         private bool confirmReset;
 
         private void Awake()
@@ -40,6 +42,8 @@ namespace SpaceShooter
 
         private void Rebuild()
         {
+            // Remember where the list was scrolled so buying something doesn't jump back to the top.
+            if (listScroll != null) listScrollPosition = listScroll.verticalNormalizedPosition;
             for (int i = root.childCount - 1; i >= 0; i--) Destroy(root.GetChild(i).gameObject);
             SaveData save = SaveSystem.Data;
             BuildBackdrop();
@@ -55,6 +59,14 @@ namespace SpaceShooter
             BuildTabs();
             if (tab == Tab.Shop) BuildShop(save);
             else BuildModules();
+            RestoreListScroll();
+        }
+
+        private void RestoreListScroll()
+        {
+            if (listScroll == null) return;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(listScroll.content);
+            listScroll.verticalNormalizedPosition = listScrollPosition;
         }
 
         /// <summary>Opaque full-screen backdrop so the hangar reads as a menu, not as gameplay.</summary>
@@ -149,26 +161,27 @@ namespace SpaceShooter
         {
             tab = t;
             confirmReset = false;
+            listScroll = null;
+            listScrollPosition = 1f; // new tab starts at the top
             Rebuild();
         }
 
         private Transform ListPanel(string hint)
         {
-            Image panel = ui.Panel(root, "List");
-            RectTransform rt = panel.rectTransform;
+            RectTransform content = ui.ScrollList(root, "List", 8f, 14, out listScroll);
+            RectTransform rt = (RectTransform)listScroll.transform;
             rt.anchorMin = new Vector2(0f, 0f);
             rt.anchorMax = new Vector2(1f, 1f);
             rt.offsetMin = new Vector2(470, 20);
             rt.offsetMax = new Vector2(-40, -166);
-            UIFactory.VerticalLayout(panel.gameObject, 8f, 14);
-            Text h = ui.Label(panel.transform, hint, 15, TextAnchor.MiddleLeft, UIFactory.DimText, true);
+            Text h = ui.Label(content, hint, 15, TextAnchor.MiddleLeft, UIFactory.DimText, true);
             h.rectTransform.sizeDelta = new Vector2(0, 24);
-            return panel.transform;
+            return content;
         }
 
         private void BuildShop(SaveData save)
         {
-            Transform list = ListPanel("Permanent upgrades. Each level costs more than the last.");
+            Transform list = ListPanel("Permanent upgrades");
             foreach (ShopItem item in config.shopItems)
             {
                 if (item == null) continue;
@@ -188,7 +201,7 @@ namespace SpaceShooter
 
         private void BuildModules()
         {
-            Transform list = ListPanel($"Detachable modules. Buy once, equip up to {config.loadoutSlots}.");
+            Transform list = ListPanel($"Detachable modules");
             int equippedCount = SaveSystem.Data.equippedModules.Count;
             foreach (ModuleDefinition m in config.modules)
             {

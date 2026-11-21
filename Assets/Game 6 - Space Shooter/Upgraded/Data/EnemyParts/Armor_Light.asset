@@ -15,6 +15,6 @@ MonoBehaviour:
   displayName: Light Plating
   tier: 2
   cost: 2
-  armor: 1
+  armor: 50
   outlineColor: {r: 0.72, g: 0.78, b: 0.85, a: 1}
   outlineThickness: 0.1

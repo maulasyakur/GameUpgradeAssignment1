@@ -4,12 +4,17 @@ using UnityEngine;
 namespace SpaceShooter
 {
     /// <summary>
-    /// Hit points plus flat armor. Damage taken = max(amount * MinDamageFraction, amount - effectiveArmor),
-    /// so armor rewards heavy hits without ever making a target unkillable.
+    /// Hit points plus armor, using the standard RPG/MOBA formula:
+    /// damage taken = amount * ArmorScale / (ArmorScale + effectiveArmor).
+    /// Every armor point adds the same +1% effective HP, reduction has diminishing returns and never reaches 100%,
+    /// and it scales weak and strong hits alike. Penetration ignores a fraction of armor (capped).
     /// </summary>
     public class Health : MonoBehaviour
     {
-        public const float MinDamageFraction = 0.25f;
+        /// <summary>Armor at which damage is halved.</summary>
+        public const float ArmorScale = 100f;
+        /// <summary>Penetration can never strip more than this fraction of armor.</summary>
+        public const float MaxPenetration = 0.6f;
 
         public float Max { get; private set; }
         public float Current { get; private set; }
@@ -45,16 +50,16 @@ namespace SpaceShooter
             Changed?.Invoke();
         }
 
-        public static float ResolveDamage(float amount, float armor, float armorBreak)
+        public static float ResolveDamage(float amount, float armor, float penetration)
         {
-            float effectiveArmor = Mathf.Max(0f, armor - armorBreak);
-            return Mathf.Max(amount * MinDamageFraction, amount - effectiveArmor);
+            float effectiveArmor = Mathf.Max(0f, armor) * (1f - Mathf.Clamp(penetration, 0f, MaxPenetration));
+            return amount * ArmorScale / (ArmorScale + effectiveArmor);
         }
 
         public float Apply(DamageInfo info)
         {
             if (IsDead) return 0f;
-            float dealt = ResolveDamage(info.Amount, Armor, info.ArmorBreak);
+            float dealt = ResolveDamage(info.Amount, Armor, info.ArmorPenetration);
             Current = Mathf.Max(0f, Current - dealt);
             Damaged?.Invoke(info, dealt);
             Changed?.Invoke();

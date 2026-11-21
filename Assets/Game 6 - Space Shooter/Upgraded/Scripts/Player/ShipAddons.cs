@@ -20,9 +20,9 @@ namespace SpaceShooter
         }
 
         protected void FireShot(Vector2 pos, Vector2 dir, float damageMultiplier, float speed = 16f, bool homing = false,
-            Sprite sprite = null, float scale = 0.95f, float extraArmorBreak = 0f)
+            Sprite sprite = null, float scale = 0.95f, float extraArmorPenetration = 0f)
         {
-            DamageInfo dmg = Ship.RollDamage(damageMultiplier, pos, extraArmorBreak);
+            DamageInfo dmg = Ship.RollDamage(damageMultiplier, pos, extraArmorPenetration);
             ProjectileSystem.Instance.Fire(new ProjectileSpec
             {
                 Owner = Team.Player,
@@ -174,8 +174,8 @@ namespace SpaceShooter
             cooldown = 2.2f / (1f + 0.5f * (Level - 1));
             if (Hitbox.All(Team.Enemy).Count == 0) return;
             Vector2 p = transform.position;
-            FireShot(p + new Vector2(-0.3f, 0f), new Vector2(-0.6f, 1f), 1.6f, 9f, true, Config.missile, 1.1f, 2f);
-            FireShot(p + new Vector2(0.3f, 0f), new Vector2(0.6f, 1f), 1.6f, 9f, true, Config.missile, 1.1f, 2f);
+            FireShot(p + new Vector2(-0.3f, 0f), new Vector2(-0.6f, 1f), 1.6f, 9f, true, Config.missile, 1.1f, 0.25f);
+            FireShot(p + new Vector2(0.3f, 0f), new Vector2(0.6f, 1f), 1.6f, 9f, true, Config.missile, 1.1f, 0.25f);
         }
     }
 }

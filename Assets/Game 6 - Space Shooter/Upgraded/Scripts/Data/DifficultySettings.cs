@@ -11,7 +11,8 @@ namespace SpaceShooter
     {
         [Header("Threat")]
         public float secondsPerThreat = 40f;
-        public float threatPerKill = 0.01f;
+        [Tooltip("Keep at or near 0: threat from kills punishes strong builds by speeding up their own difficulty.")]
+        public float threatPerKill = 0f;
 
         [Header("Enemy budget = budgetBase + budgetPerThreat * D")]
         public float budgetBase = 2f;

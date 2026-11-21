@@ -172,11 +172,11 @@ namespace SpaceShooter
         }
 
         /// <summary>Rolls crit and packs this ship's damage stats into a hit.</summary>
-        public DamageInfo RollDamage(float multiplier, Vector2 point, float extraArmorBreak = 0f)
+        public DamageInfo RollDamage(float multiplier, Vector2 point, float extraArmorPenetration = 0f)
         {
             bool crit = Random.value < Stats.Get(Stat.CritChance);
             float amount = Stats.Get(Stat.Damage) * multiplier * (crit ? 2f : 1f);
-            return new DamageInfo(amount, point, Stats.Get(Stat.ArmorBreak) + extraArmorBreak, crit);
+            return new DamageInfo(amount, point, Stats.Get(Stat.ArmorPenetration) + extraArmorPenetration, crit);
         }
 
         private void RefreshDamageOverlay()

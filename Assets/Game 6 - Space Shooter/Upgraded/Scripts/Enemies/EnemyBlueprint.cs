@@ -25,7 +25,10 @@ namespace SpaceShooter
         public int ScoreValue;
         public int XpValue;
 
-        public float ArmorValue => Armor != null ? Armor.armor : 0f;
+        /// <summary>Elites are tougher than their parts alone: bonus armor on top of any plating.</summary>
+        public const float EliteBonusArmor = 30f;
+
+        public float ArmorValue => (Armor != null ? Armor.armor : 0f) + (IsElite ? EliteBonusArmor : 0f);
         public float MoveSpeed => (Movement != null ? Movement.speed : 2f) * (Hull != null ? Hull.speedMultiplier : 1f);
 
         public override string ToString()

@@ -90,6 +90,7 @@ MonoBehaviour:
   shopItems:
   - {fileID: 11400000, guid: e0b321c20af61494aac431b3d04c12e6, type: 2}
   - {fileID: 11400000, guid: 430e689411f3edc4093a32a205591257, type: 2}
+  - {fileID: 11400000, guid: ac1ff765434b70948aea3a7649701b88, type: 2}
   - {fileID: 11400000, guid: e5d87c32d84c256459642810da3a1d00, type: 2}
   - {fileID: 11400000, guid: 72fa41d29abfe1142992054e04cacc84, type: 2}
   - {fileID: 11400000, guid: 68e426448bd223d40ab386f401b6f8c6, type: 2}

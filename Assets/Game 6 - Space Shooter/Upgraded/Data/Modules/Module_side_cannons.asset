@@ -16,6 +16,6 @@ MonoBehaviour:
   displayName: Side Cannons
   description: Wing guns fire diagonal shots.
   icon: {fileID: 21300000, guid: 14daa44e90edd2f48851222058e53af5, type: 3}
-  cost: 350
+  cost: 700
   modifiers: []
   behaviour: 2

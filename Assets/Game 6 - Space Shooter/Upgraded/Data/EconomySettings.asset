@@ -15,7 +15,7 @@ MonoBehaviour:
   pointsPerBudget: 10
   eliteScoreMultiplier: 5
   survivalPointsPerSecond: 10
-  moneyPerScore: 0.1
+  moneyPerScore: 0.06
   firstLevelXp: 5
   xpGrowth: 1.25
   xpPerBudget: 0.5

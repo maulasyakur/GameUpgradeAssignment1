@@ -9,15 +9,15 @@ namespace SpaceShooter
     public struct DamageInfo
     {
         public float Amount;
-        public float ArmorBreak;
+        public float ArmorPenetration;
         public bool IsCrit;
         public Vector2 Point;
 
-        public DamageInfo(float amount, Vector2 point, float armorBreak = 0f, bool isCrit = false)
+        public DamageInfo(float amount, Vector2 point, float armorPenetration = 0f, bool isCrit = false)
         {
             Amount = amount;
             Point = point;
-            ArmorBreak = armorBreak;
+            ArmorPenetration = armorPenetration;
             IsCrit = isCrit;
         }
     }

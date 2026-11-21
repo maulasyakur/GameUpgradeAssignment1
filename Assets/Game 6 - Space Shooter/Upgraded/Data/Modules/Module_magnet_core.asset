@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Magnet Core
   description: Huge XP pickup radius.
   icon: {fileID: 21300000, guid: 7ba83109683951248b40d47cc258e3c0, type: 3}
-  cost: 250
+  cost: 500
   modifiers:
   - stat: 8
     flat: 2.5

@@ -81,6 +81,59 @@ namespace SpaceShooter
             return img;
         }
 
+        /// <summary>
+        /// A panel whose contents scroll vertically (mouse wheel, drag or scrollbar).
+        /// Add children to the returned content; they stack top to bottom and the content grows to fit them.
+        /// </summary>
+        public RectTransform ScrollList(Transform parent, string name, float spacing, int padding, out ScrollRect scroll)
+        {
+            const float scrollbarWidth = 10f;
+
+            Image panel = Panel(parent, name);
+            scroll = panel.gameObject.AddComponent<ScrollRect>();
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 40f;
+
+            // Viewport clips the rows; a clear image lets it catch wheel and drag input.
+            RectTransform viewport = Stretch(CreateRect("Viewport", panel.transform), 4f);
+            viewport.offsetMax = new Vector2(-(scrollbarWidth + 10f), -4f);
+            viewport.gameObject.AddComponent<RectMask2D>();
+            viewport.gameObject.AddComponent<Image>().color = Color.clear;
+
+            RectTransform content = CreateRect("Content", viewport);
+            content.anchorMin = new Vector2(0f, 1f);
+            content.anchorMax = new Vector2(1f, 1f);
+            content.pivot = new Vector2(0.5f, 1f);
+            content.sizeDelta = Vector2.zero;
+            VerticalLayout(content.gameObject, spacing, padding);
+            content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            RectTransform bar = CreateRect("Scrollbar", panel.transform);
+            bar.anchorMin = new Vector2(1f, 0f);
+            bar.anchorMax = new Vector2(1f, 1f);
+            bar.pivot = new Vector2(1f, 0.5f);
+            bar.sizeDelta = new Vector2(scrollbarWidth, -20f);
+            bar.anchoredPosition = new Vector2(-6f, 0f);
+            Image track = bar.gameObject.AddComponent<Image>();
+            track.sprite = SpriteUtil.White;
+            track.color = new Color(0f, 0f, 0f, 0.35f);
+            RectTransform handle = Stretch(CreateRect("Handle", Stretch(CreateRect("SlidingArea", bar))));
+            Image handleImage = handle.gameObject.AddComponent<Image>();
+            handleImage.sprite = SpriteUtil.White;
+            handleImage.color = new Color(0.5f, 0.75f, 1f, 0.8f);
+            var scrollbar = bar.gameObject.AddComponent<Scrollbar>();
+            scrollbar.direction = Scrollbar.Direction.BottomToTop;
+            scrollbar.handleRect = handle;
+            scrollbar.targetGraphic = handleImage;
+
+            scroll.viewport = viewport;
+            scroll.content = content;
+            scroll.verticalScrollbar = scrollbar;
+            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            return content;
+        }
+
         public Image Overlay(Transform parent, float alpha = 0.6f)
         {
             RectTransform rt = Stretch(CreateRect("Overlay", parent));

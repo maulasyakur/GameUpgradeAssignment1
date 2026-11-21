@@ -18,7 +18,7 @@ MonoBehaviour:
   icon: {fileID: 21300000, guid: 9bda68543771a46488890fa52a43f10d, type: 3}
   maxLevel: 3
   baseCost: 50
-  costGrowth: 1.7
+  costGrowth: 2
   perLevel:
   - stat: 3
     flat: 0

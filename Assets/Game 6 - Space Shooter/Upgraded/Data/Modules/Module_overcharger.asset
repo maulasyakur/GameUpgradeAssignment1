@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Overcharger
   description: +30% fire rate, but -1 max HP.
   icon: {fileID: 21300000, guid: c48353b5b7822c141af3deeb1577f926, type: 3}
-  cost: 500
+  cost: 1000
   modifiers:
   - stat: 2
     flat: 0

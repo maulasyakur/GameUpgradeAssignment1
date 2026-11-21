@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: DifficultySettings
   m_EditorClassIdentifier: SpaceShooter::SpaceShooter.DifficultySettings
   secondsPerThreat: 40
-  threatPerKill: 0.01
+  threatPerKill: 0
   budgetBase: 2
   budgetPerThreat: 1.5
   spawnIntervalBase: 1.6

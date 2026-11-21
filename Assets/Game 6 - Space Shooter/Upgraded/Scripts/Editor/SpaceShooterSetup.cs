@@ -228,7 +228,7 @@ namespace SpaceShooter.EditorTools
                 config.playerBaseStats = new List<StatModifier>
                 {
                     Flat(Stat.MaxHealth, 3), Flat(Stat.Damage, 2), Flat(Stat.FireRate, 5), Flat(Stat.MoveSpeed, 9),
-                    Flat(Stat.ProjectileCount, 1), Flat(Stat.Pierce, 0), Flat(Stat.ArmorBreak, 0), Flat(Stat.CritChance, 0.05f),
+                    Flat(Stat.ProjectileCount, 1), Flat(Stat.Pierce, 0), Flat(Stat.ArmorPenetration, 0), Flat(Stat.CritChance, 0.05f),
                     Flat(Stat.PickupRadius, 2), Flat(Stat.ShieldCharges, 0), Flat(Stat.MoneyMultiplier, 1), Flat(Stat.Rerolls, 0),
                 };
             }
@@ -255,8 +255,8 @@ namespace SpaceShooter.EditorTools
             };
             c.armors = new List<ArmorPart>
             {
-                Asset<ArmorPart>(f, "Armor_Light", a => { a.displayName = "Light Plating"; a.tier = 2; a.cost = 2f; a.armor = 1f; a.outlineColor = new Color(0.72f, 0.78f, 0.85f); a.outlineThickness = 0.1f; }),
-                Asset<ArmorPart>(f, "Armor_Heavy", a => { a.displayName = "Heavy Plating"; a.tier = 3; a.cost = 4f; a.armor = 3f; a.outlineColor = new Color(1f, 0.75f, 0.3f); a.outlineThickness = 0.16f; }),
+                Asset<ArmorPart>(f, "Armor_Light", a => { a.displayName = "Light Plating"; a.tier = 2; a.cost = 2f; a.armor = 50f; a.outlineColor = new Color(0.72f, 0.78f, 0.85f); a.outlineThickness = 0.1f; }),
+                Asset<ArmorPart>(f, "Armor_Heavy", a => { a.displayName = "Heavy Plating"; a.tier = 3; a.cost = 4f; a.armor = 150f; a.outlineColor = new Color(1f, 0.75f, 0.3f); a.outlineThickness = 0.16f; }),
             };
             c.weapons = new List<WeaponPart>
             {
@@ -305,7 +305,7 @@ namespace SpaceShooter.EditorTools
                 }),
                 U("Up_Multishot", "Multishot", "+1 laser per shot, fired in a fan.", "PNG/Power-ups/things_gold.png", Rarity.Rare, 3, Flat(Stat.ProjectileCount, 1)),
                 U("Up_Pierce", "Piercing Rounds", "Lasers fly through +1 more enemy.", "PNG/Power-ups/star_silver.png", Rarity.Rare, 3, Flat(Stat.Pierce, 1)),
-                U("Up_ArmorBreak", "Armor Breaker", "Ignore 1 point of enemy armor per hit.", "PNG/Power-ups/bolt_bronze.png", Rarity.Rare, 3, Flat(Stat.ArmorBreak, 1)),
+                U("Up_ArmorBreak", "Armor Breaker", "Ignore 10% of enemy armor.", "PNG/Power-ups/bolt_bronze.png", Rarity.Rare, 3, Flat(Stat.ArmorPenetration, 0.1f)),
                 U("Up_Shield", "Shield Cell", "+1 shield charge. Blocks a hit, recharges over time.", "PNG/Power-ups/powerupBlue_shield.png", Rarity.Rare, 3, Flat(Stat.ShieldCharges, 1)),
                 Asset<RunUpgrade>(f, "Up_Homing", u =>
                 {
@@ -324,13 +324,14 @@ namespace SpaceShooter.EditorTools
                 Asset<ShopItem>(f, "Shop_" + id, s =>
                 {
                     s.id = id; s.displayName = title; s.description = desc; s.icon = S(icon); s.maxLevel = levels; s.baseCost = cost;
-                    s.costGrowth = 1.7f; s.effect = effect; s.perLevel = mods.ToList();
+                    s.costGrowth = 2f; s.effect = effect; s.perLevel = mods.ToList();
                 });
 
             c.shopItems = new List<ShopItem>
             {
                 I("hull_plating", "Hull Plating", "+1 max HP per level.", "PNG/Power-ups/shield_bronze.png", 3, 60, ShopEffect.None, Flat(Stat.MaxHealth, 1)),
                 I("weapon_calibration", "Weapon Calibration", "+10% damage per level.", "PNG/Power-ups/bolt_gold.png", 5, 50, ShopEffect.None, Pct(Stat.Damage, 0.1f)),
+                I("armor_piercing", "Armor Piercing", "Permanently ignore 10% of enemy armor per level.", "PNG/Power-ups/bold_silver.png", 3, 120, ShopEffect.None, Flat(Stat.ArmorPenetration, 0.1f)),
                 I("thrusters", "Thrusters", "+8% move speed per level.", "PNG/Power-ups/powerupGreen_star.png", 3, 50, ShopEffect.None, Pct(Stat.MoveSpeed, 0.08f)),
                 I("salvage", "Salvage Drones", "+15% credits from every run per level.", "PNG/Power-ups/things_bronze.png", 5, 80, ShopEffect.None, Pct(Stat.MoneyMultiplier, 0.15f)),
                 I("reroll", "Tactical Reroll", "+1 upgrade-card reroll per run per level.", "PNG/Power-ups/star_bronze.png", 2, 150, ShopEffect.None, Flat(Stat.Rerolls, 1)),
@@ -350,11 +351,11 @@ namespace SpaceShooter.EditorTools
 
             c.modules = new List<ModuleDefinition>
             {
-                M("magnet_core", "Magnet Core", "Huge XP pickup radius.", "PNG/Power-ups/things_gold.png", 250, ModuleBehaviour.None, Flat(Stat.PickupRadius, 2.5f)),
-                M("wingman", "Wingman Drone", "A drone flies beside you and fires on its own.", "PNG/ufoBlue.png", 300, ModuleBehaviour.WingmanDrone),
-                M("side_cannons", "Side Cannons", "Wing guns fire diagonal shots.", "PNG/Parts/gun02.png", 350, ModuleBehaviour.SideCannons),
-                M("deflector", "Deflector", "Blocks one hit, recharges in 20 s.", "PNG/Power-ups/shield_gold.png", 450, ModuleBehaviour.Deflector),
-                M("overcharger", "Overcharger", "+30% fire rate, but -1 max HP.", "PNG/Effects/fire03.png", 500, ModuleBehaviour.Overcharger,
+                M("magnet_core", "Magnet Core", "Huge XP pickup radius.", "PNG/Power-ups/things_gold.png", 500, ModuleBehaviour.None, Flat(Stat.PickupRadius, 2.5f)),
+                M("wingman", "Wingman Drone", "A drone flies beside you and fires on its own.", "PNG/ufoBlue.png", 600, ModuleBehaviour.WingmanDrone),
+                M("side_cannons", "Side Cannons", "Wing guns fire diagonal shots.", "PNG/Parts/gun02.png", 700, ModuleBehaviour.SideCannons),
+                M("deflector", "Deflector", "Blocks one hit, recharges in 20 s.", "PNG/Power-ups/shield_gold.png", 900, ModuleBehaviour.Deflector),
+                M("overcharger", "Overcharger", "+30% fire rate, but -1 max HP.", "PNG/Effects/fire03.png", 1000, ModuleBehaviour.Overcharger,
                     Pct(Stat.FireRate, 0.3f), Flat(Stat.MaxHealth, -1)),
             };
         }

@@ -12,7 +12,7 @@ namespace SpaceShooter
         MoveSpeed,
         ProjectileCount,
         Pierce,
-        ArmorBreak,
+        ArmorPenetration, // fraction of enemy armor ignored (0.1 = 10%)
         CritChance,
         PickupRadius,
         ShieldCharges,
@@ -56,7 +56,7 @@ namespace SpaceShooter
                 case Stat.MoveSpeed: return "Speed";
                 case Stat.ProjectileCount: return "Lasers per shot";
                 case Stat.Pierce: return "Pierce";
-                case Stat.ArmorBreak: return "Armor Break";
+                case Stat.ArmorPenetration: return "Armor Penetration";
                 case Stat.CritChance: return "Crit Chance";
                 case Stat.PickupRadius: return "Pickup Radius";
                 case Stat.ShieldCharges: return "Shield";
@@ -68,7 +68,7 @@ namespace SpaceShooter
 
         public static string Format(Stat s, float value)
         {
-            if (s == Stat.CritChance) return $"{Mathf.RoundToInt(value * 100)}%";
+            if (s == Stat.CritChance || s == Stat.ArmorPenetration) return $"{Mathf.RoundToInt(value * 100)}%";
             return Mathf.Approximately(value, Mathf.Round(value)) ? Mathf.RoundToInt(value).ToString() : value.ToString("0.#");
         }
     }
