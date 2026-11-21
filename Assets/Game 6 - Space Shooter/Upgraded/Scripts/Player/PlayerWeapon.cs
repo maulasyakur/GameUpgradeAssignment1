@@ -2,10 +2,13 @@ using UnityEngine;
 
 namespace SpaceShooter
 {
-    /// <summary>Main gun. Fires automatically: a fan of lasers sized by the ProjectileCount stat.</summary>
+    /// <summary>
+    /// Main gun. Fires automatically: a fan of lasers sized by the ProjectileCount stat.
+    /// Multishot trades focus for coverage: the volley's damage is shared across the lasers and the fan is wide,
+    /// so only point-blank targets take the whole volley.
+    /// </summary>
     public class PlayerWeapon : MonoBehaviour
     {
-        private const float SpreadStepDegrees = 7f;
         private const float LaserSpeed = 18f;
 
         private PlayerShip ship;
@@ -31,13 +34,15 @@ namespace SpaceShooter
             int count = Mathf.Max(1, ship.Stats.GetInt(Stat.ProjectileCount));
             int pierce = ship.Stats.GetInt(Stat.Pierce);
             Vector2 origin = (Vector2)transform.position + Vector2.up * 0.55f;
+            float perLaser = DamagePerLaser(count, ship.Config.extraLaserDamageShare);
+            float spread = ship.Config.multishotSpreadDegrees;
 
             for (int i = 0; i < count; i++)
             {
-                float angle = (i - (count - 1) / 2f) * SpreadStepDegrees;
+                float angle = (i - (count - 1) / 2f) * spread;
                 Vector2 dir = Quaternion.Euler(0f, 0f, angle) * Vector2.up;
                 Vector2 pos = origin + new Vector2((i - (count - 1) / 2f) * 0.18f, 0f);
-                DamageInfo dmg = ship.RollDamage(1f, pos);
+                DamageInfo dmg = ship.RollDamage(perLaser, pos);
                 ProjectileSystem.Instance.Fire(new ProjectileSpec
                 {
                     Owner = Team.Player,
@@ -53,6 +58,12 @@ namespace SpaceShooter
                 });
             }
             AudioManager.Instance?.PlayPlayerShot();
+        }
+
+        /// <summary>Volley total = 1 + share * (count - 1), split evenly. One laser always deals full damage.</summary>
+        public static float DamagePerLaser(int count, float extraLaserShare)
+        {
+            return (1f + extraLaserShare * (count - 1)) / count;
         }
     }
 }

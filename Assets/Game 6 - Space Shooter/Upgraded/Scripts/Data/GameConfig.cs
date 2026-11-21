@@ -19,6 +19,13 @@ namespace SpaceShooter
         public List<StatModifier> playerBaseStats = new List<StatModifier>();
         [Min(1)] public int loadoutSlots = 2;
 
+        [Header("Multishot")]
+        [Tooltip("Each extra laser adds this much to the volley's TOTAL damage, which is split evenly across all lasers. " +
+                 "0.35 means 4 lasers deal 2.05x total (about 51% each) instead of 4x.")]
+        [Range(0f, 1f)] public float extraLaserDamageShare = 0.35f;
+        [Tooltip("Degrees between lasers in the fan. Wider = fewer lasers hit one target at range, so getting close pays off.")]
+        [Range(0f, 30f)] public float multishotSpreadDegrees = 12f;
+
         [Header("Enemy parts")]
         public List<HullPart> hulls = new List<HullPart>();
         public List<ArmorPart> armors = new List<ArmorPart>();

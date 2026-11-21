@@ -13,7 +13,8 @@ MonoBehaviour:
   m_Name: Up_Multishot
   m_EditorClassIdentifier: SpaceShooter::SpaceShooter.RunUpgrade
   displayName: Multishot
-  description: +1 laser per shot, fired in a fan.
+  description: '+1 laser in a wider fan. Damage is shared across the lasers: best
+    up close.'
   icon: {fileID: 21300000, guid: 7ba83109683951248b40d47cc258e3c0, type: 3}
   rarity: 1
   maxStacks: 3

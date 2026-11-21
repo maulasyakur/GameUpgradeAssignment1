@@ -303,7 +303,7 @@ namespace SpaceShooter.EditorTools
                     u.displayName = "Hull Repair"; u.description = "+1 max HP and repair 1 HP."; u.icon = S("PNG/Power-ups/pill_red.png");
                     u.rarity = Rarity.Common; u.maxStacks = 4; u.modifiers = new List<StatModifier> { Flat(Stat.MaxHealth, 1) }; u.heal = 1f;
                 }),
-                U("Up_Multishot", "Multishot", "+1 laser per shot, fired in a fan.", "PNG/Power-ups/things_gold.png", Rarity.Rare, 3, Flat(Stat.ProjectileCount, 1)),
+                U("Up_Multishot", "Multishot", "+1 laser in a wider fan. Damage is shared across the lasers: best up close.", "PNG/Power-ups/things_gold.png", Rarity.Rare, 3, Flat(Stat.ProjectileCount, 1)),
                 U("Up_Pierce", "Piercing Rounds", "Lasers fly through +1 more enemy.", "PNG/Power-ups/star_silver.png", Rarity.Rare, 3, Flat(Stat.Pierce, 1)),
                 U("Up_ArmorBreak", "Armor Breaker", "Ignore 10% of enemy armor.", "PNG/Power-ups/bolt_bronze.png", Rarity.Rare, 3, Flat(Stat.ArmorPenetration, 0.1f)),
                 U("Up_Shield", "Shield Cell", "+1 shield charge. Blocks a hit, recharges over time.", "PNG/Power-ups/powerupBlue_shield.png", Rarity.Rare, 3, Flat(Stat.ShieldCharges, 1)),
