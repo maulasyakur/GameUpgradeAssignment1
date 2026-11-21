@@ -1,0 +1,185 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4174b70e897d77840bf2a8f0173ee04e, type: 3}
+  m_Name: SpaceShooterConfig
+  m_EditorClassIdentifier: SpaceShooter::SpaceShooter.GameConfig
+  difficulty: {fileID: 11400000, guid: 4e18f2b94bcf43f4d9e6f0ca9150578f, type: 2}
+  economy: {fileID: 11400000, guid: 9ad4d403b62303a4e9b5b3a5252b5274, type: 2}
+  playerBaseStats:
+  - stat: 0
+    flat: 3
+    percent: 0
+  - stat: 1
+    flat: 2
+    percent: 0
+  - stat: 2
+    flat: 5
+    percent: 0
+  - stat: 3
+    flat: 9
+    percent: 0
+  - stat: 4
+    flat: 1
+    percent: 0
+  - stat: 5
+    flat: 0
+    percent: 0
+  - stat: 6
+    flat: 0
+    percent: 0
+  - stat: 7
+    flat: 0.05
+    percent: 0
+  - stat: 8
+    flat: 2
+    percent: 0
+  - stat: 9
+    flat: 0
+    percent: 0
+  - stat: 10
+    flat: 1
+    percent: 0
+  - stat: 11
+    flat: 0
+    percent: 0
+  loadoutSlots: 2
+  hulls:
+  - {fileID: 11400000, guid: de759196ca8b70643930e07cdb1e2cd2, type: 2}
+  - {fileID: 11400000, guid: 945832809af40d14cbdfdcd48ebd5192, type: 2}
+  - {fileID: 11400000, guid: 9de20d693dc7685459a81ef2ed184d64, type: 2}
+  armors:
+  - {fileID: 11400000, guid: 8f14b2a4530fc3743ae9c99fba5c8c04, type: 2}
+  - {fileID: 11400000, guid: d167d1f3745c96845b57dc2d6db3f9d3, type: 2}
+  weapons:
+  - {fileID: 11400000, guid: d26f701cf6243394284523b90b7aa257, type: 2}
+  - {fileID: 11400000, guid: a0a735f41642c044c822e0f2318db4c5, type: 2}
+  - {fileID: 11400000, guid: 477d47053139276479175160a62dc1fe, type: 2}
+  - {fileID: 11400000, guid: 888437fca28cf2d4380cc3c5e8c77868, type: 2}
+  - {fileID: 11400000, guid: b039036825e38e646bb23c21ae9c3e04, type: 2}
+  movements:
+  - {fileID: 11400000, guid: d7bf1bdebfacf9743a90480f164e58a5, type: 2}
+  - {fileID: 11400000, guid: 6a494112e56125d488dcd847501361c0, type: 2}
+  - {fileID: 11400000, guid: b484b16e92beae84fb118578dbb2dce0, type: 2}
+  - {fileID: 11400000, guid: 46bae3045bda41a42bccd317f958e09c, type: 2}
+  - {fileID: 11400000, guid: 1bdc9e49128f3d0419107c2e81923360, type: 2}
+  specials:
+  - {fileID: 11400000, guid: 4a355d374f076cb48861fc6b3641954a, type: 2}
+  - {fileID: 11400000, guid: cacd23d18e34e31409e95fb8309117a4, type: 2}
+  runUpgrades:
+  - {fileID: 11400000, guid: dd69aefb3542e704eb721c876fcead13, type: 2}
+  - {fileID: 11400000, guid: 349189b2a4d815a4197177edbe141271, type: 2}
+  - {fileID: 11400000, guid: 84535f86b33a451438927bfa08c80e14, type: 2}
+  - {fileID: 11400000, guid: 69c5b33ad52e03042810a310266b48f0, type: 2}
+  - {fileID: 11400000, guid: c364d60000ffa5b49ab31e95fd435f3a, type: 2}
+  - {fileID: 11400000, guid: 1f6ca9f116c0ded44aa571a635128b9a, type: 2}
+  - {fileID: 11400000, guid: ce54be3f78230d740825866c9c2279e1, type: 2}
+  - {fileID: 11400000, guid: bdb5de409b0f8b54987103ee2c6554b6, type: 2}
+  - {fileID: 11400000, guid: c381d2f55b1be8e479e34533e3b5a5b8, type: 2}
+  - {fileID: 11400000, guid: 88c38268eba31654e9ca24aceef3b106, type: 2}
+  - {fileID: 11400000, guid: 829d76ca5585baa42804e7567ec32312, type: 2}
+  - {fileID: 11400000, guid: 16a5495d4105263418c98d93596d8584, type: 2}
+  shopItems:
+  - {fileID: 11400000, guid: e0b321c20af61494aac431b3d04c12e6, type: 2}
+  - {fileID: 11400000, guid: 430e689411f3edc4093a32a205591257, type: 2}
+  - {fileID: 11400000, guid: e5d87c32d84c256459642810da3a1d00, type: 2}
+  - {fileID: 11400000, guid: 72fa41d29abfe1142992054e04cacc84, type: 2}
+  - {fileID: 11400000, guid: 68e426448bd223d40ab386f401b6f8c6, type: 2}
+  - {fileID: 11400000, guid: b58a910c74893aa47928ba6799033887, type: 2}
+  modules:
+  - {fileID: 11400000, guid: e781d2094f84f36498d9d047e96d3537, type: 2}
+  - {fileID: 11400000, guid: 6226987e0851f57479578a56ee64b0a1, type: 2}
+  - {fileID: 11400000, guid: 080fc33aaf590ae4aabb10dbdf484d56, type: 2}
+  - {fileID: 11400000, guid: bd10dcfdcf0d3374ebf21ef09fb47681, type: 2}
+  - {fileID: 11400000, guid: a72ba5c0c77f5224e961cb6ea2850558, type: 2}
+  playerShip: {fileID: 21300000, guid: 1095f40fac59a9b46bab435245159a46, type: 3}
+  playerDamage:
+  - {fileID: 21300000, guid: b15c8857eca56c543972b0cd88e59dba, type: 3}
+  - {fileID: 21300000, guid: 73800a1022ab8a14fa8f9e3c036e3658, type: 3}
+  - {fileID: 21300000, guid: 067c638278460bc4ab0551dba9fa539c, type: 3}
+  drone: {fileID: 21300000, guid: b85c5eb2df0291942b12c848ce3f8e2c, type: 3}
+  missile: {fileID: 21300000, guid: 268b9cd42ebd9d748b8a496f69d9a3f6, type: 3}
+  engineFlame: {fileID: 21300000, guid: c48353b5b7822c141af3deeb1577f926, type: 3}
+  enemyGreen:
+  - {fileID: 21300000, guid: 127ce2d5feb5c14409b0ba7ff61df17c, type: 3}
+  - {fileID: 21300000, guid: 295464df65d13b9438e574202dac4381, type: 3}
+  - {fileID: 21300000, guid: 916733277f899ad47a70c18aeea59a64, type: 3}
+  - {fileID: 21300000, guid: dd6f5673c6a867245870347e1057ae9c, type: 3}
+  - {fileID: 21300000, guid: ccd938350f6bcbb43af0eb5d76faab0e, type: 3}
+  enemyBlue:
+  - {fileID: 21300000, guid: e409479e8843f94418238ed61ae33b82, type: 3}
+  - {fileID: 21300000, guid: 035c2b9755737054b93cfd2423b4c19d, type: 3}
+  - {fileID: 21300000, guid: 676224a9a987c9d41b044e1cfc113fd5, type: 3}
+  - {fileID: 21300000, guid: a484bf0fe2d4b0441ad6a2e6a5bcf1da, type: 3}
+  - {fileID: 21300000, guid: 060628b618c734943bd5c61904ad9781, type: 3}
+  enemyRed:
+  - {fileID: 21300000, guid: 9a574d387fdf66943b7a213ae5f2f3b1, type: 3}
+  - {fileID: 21300000, guid: 213b6c2e751ec88408160e213b0b3fc4, type: 3}
+  - {fileID: 21300000, guid: df0880426bc7cfe4fa9b5d950092c157, type: 3}
+  - {fileID: 21300000, guid: ffe9f5972397b604e872b529f8c8d38c, type: 3}
+  - {fileID: 21300000, guid: 879c2a5ac5c1f214b9cd89e5aa93af94, type: 3}
+  enemyBlack:
+  - {fileID: 21300000, guid: 052d649a9a4e89d439b71559c0768ae0, type: 3}
+  - {fileID: 21300000, guid: bfc6e5c38246f6046aa759ef9bb72600, type: 3}
+  - {fileID: 21300000, guid: 2ec9e0d6fdab2014db5f8bea06458872, type: 3}
+  - {fileID: 21300000, guid: fff6011572fd78847a34f1a47ad34c1a, type: 3}
+  - {fileID: 21300000, guid: 91838c93437188248817af7fbdb8a41b, type: 3}
+  guns:
+  - {fileID: 21300000, guid: 932038706d2da7d409bf032c05f3383e, type: 3}
+  - {fileID: 21300000, guid: 89c3659dcd115c14cb37332be76439d9, type: 3}
+  - {fileID: 21300000, guid: 14daa44e90edd2f48851222058e53af5, type: 3}
+  - {fileID: 21300000, guid: 2c3b1adfe3da2f04298bff2282b157b5, type: 3}
+  - {fileID: 21300000, guid: 03893b2c3f3b5af4fa6e3144270d1aa6, type: 3}
+  - {fileID: 21300000, guid: 1a8b8ec93ae127d4bb4b73230cbbf932, type: 3}
+  - {fileID: 21300000, guid: e6f73039b09a6d44e94e842883949c01, type: 3}
+  - {fileID: 21300000, guid: a6d04e372e0fd664bab7f986a68a87a9, type: 3}
+  - {fileID: 21300000, guid: f0548be7973a4124d8c5f9135854b655, type: 3}
+  - {fileID: 21300000, guid: ef5071f001383314ab5d86e1bd2b3f93, type: 3}
+  - {fileID: 21300000, guid: e8eb06abe35064547a90afb35dddb03c, type: 3}
+  meteors:
+  - {fileID: 21300000, guid: 7aea6cad68ee4d1418ca265ffffe88e5, type: 3}
+  - {fileID: 21300000, guid: 0c4287c6db8b1c24cbe20ade1ec66f55, type: 3}
+  - {fileID: 21300000, guid: 51a56db13994d5342b4ccde9550a78cc, type: 3}
+  - {fileID: 21300000, guid: 722c23ad7c182f34f9dd6939c6b44e20, type: 3}
+  - {fileID: 21300000, guid: 0d064aca56d9d624590ec75ed74235d8, type: 3}
+  - {fileID: 21300000, guid: 7520899fbdfbe514587c7cf95a1be496, type: 3}
+  playerLaser: {fileID: 21300000, guid: 25f39b8217bd2004e898e7f245c5ba58, type: 3}
+  enemyLaser: {fileID: 21300000, guid: f87b71d65489fb340bf2f583b3099a57, type: 3}
+  enemyLaserHeavy: {fileID: 21300000, guid: 63acf0d60a34c8b47a209408bc1eabcc, type: 3}
+  impact: {fileID: 21300000, guid: 771b801a8ec68594d8d7cb44c9530930, type: 3}
+  sparks:
+  - {fileID: 21300000, guid: 8f5051bc05a17c646bcd85542f5bb2d6, type: 3}
+  - {fileID: 21300000, guid: a18bebbed59423f459036a8816d3a811, type: 3}
+  - {fileID: 21300000, guid: bfe80c8f4b5f79d47b6683dff2e75f90, type: 3}
+  shieldBubble: {fileID: 21300000, guid: 1a1fb262c2512d443bcfd1986b570693, type: 3}
+  deflectorBubble: {fileID: 21300000, guid: 43f6b2f802bd84d4ba50d1debdde8655, type: 3}
+  xpOrb: {fileID: 21300000, guid: 3ecb4a8860309a4439b83c1e3f937a49, type: 3}
+  xpOrbBig: {fileID: 21300000, guid: 762d2b13d8704ee44be8ac54c1b5b926, type: 3}
+  backgrounds:
+  - {fileID: 21300000, guid: a7a37a4c23df24f4a828b92b174d6815, type: 3}
+  - {fileID: 21300000, guid: 60874ba9887008b48aee60b67e122eaa, type: 3}
+  - {fileID: 21300000, guid: 5e987b1018a4c7f4998f3b88c938a898, type: 3}
+  star: {fileID: 21300000, guid: 8f5051bc05a17c646bcd85542f5bb2d6, type: 3}
+  font: {fileID: 12800000, guid: 72ab8051883c2e448a42cccee549a3a8, type: 3}
+  fontThin: {fileID: 12800000, guid: 3a8188c0254ce9144bc8f1ed548fa17d, type: 3}
+  buttonBlue: {fileID: 21300000, guid: 9d9f570ec782bdc41b4877e8b4903b2b, type: 3}
+  buttonGreen: {fileID: 21300000, guid: f19ddb25459dfa549b94b78075b4297d, type: 3}
+  buttonRed: {fileID: 21300000, guid: 00ad324bfdb49a24d92251be0fff01d9, type: 3}
+  buttonYellow: {fileID: 21300000, guid: 607ef3928997be74eaf6a5599e175798, type: 3}
+  panel: {fileID: 21300000, guid: deb10f5955c27c742a05a56ab8f45597, type: 3}
+  lifeIcon: {fileID: 21300000, guid: 50b48ac7d6aafeb469eb3315b90bbe97, type: 3}
+  sfxPlayerLaser: {fileID: 8300000, guid: 8a46c63e52d17ee4abf8e3466ccea5f0, type: 3}
+  sfxEnemyLaser: {fileID: 8300000, guid: 5d5769cd75c6f704a84f191d748a470a, type: 3}
+  sfxLevelUp: {fileID: 8300000, guid: 5d770bb91d1c3c241b04e0e74e9eb95a, type: 3}
+  sfxShieldUp: {fileID: 8300000, guid: ea066de21f2acf64ca7082c627b9e0e4, type: 3}
+  sfxShieldDown: {fileID: 8300000, guid: 4793f84d7f7058343a5531cf4ab8c86b, type: 3}
+  sfxLose: {fileID: 8300000, guid: c1d6b75d12c1b8e4c8a8618d7c455413, type: 3}
+  sfxHurt: {fileID: 8300000, guid: 48ceff59b5579d647af4fd435f9db14a, type: 3}

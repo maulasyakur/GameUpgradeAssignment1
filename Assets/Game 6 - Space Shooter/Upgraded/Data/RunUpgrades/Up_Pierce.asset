@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bf1c41d06970e4d4e97b2698584b0a2c, type: 3}
+  m_Name: Up_Pierce
+  m_EditorClassIdentifier: SpaceShooter::SpaceShooter.RunUpgrade
+  displayName: Piercing Rounds
+  description: Lasers fly through +1 more enemy.
+  icon: {fileID: 21300000, guid: 20b33d4689345cd4cb01f7012285f736, type: 3}
+  rarity: 1
+  maxStacks: 3
+  modifiers:
+  - stat: 5
+    flat: 1
+    percent: 0
+  heal: 0
+  effect: 0

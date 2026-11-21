@@ -23,5 +23,11 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Game 5 - Shooting gallery/Shooting gallery.unity
     guid: c753174fb29886d4abca48dc5aa22c0d
+  - enabled: 1
+    path: Assets/Game 6 - Space Shooter/Upgraded/Scenes/SS_Hangar.unity
+    guid: 9e0e0c1fb6a35644698cab588e4c9255
+  - enabled: 1
+    path: Assets/Game 6 - Space Shooter/Upgraded/Scenes/SS_Game.unity
+    guid: fd48604f8e7880c4d9643e723de122f4
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

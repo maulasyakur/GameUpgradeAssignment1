@@ -3,8 +3,18 @@ using System.Collections;
 
 public class MainMenuScript : MonoBehaviour {
 
+    static MainMenuScript instance;
+
     void Awake()
-    {       
+    {
+        //Only keep one menu alive (Space Shooter's hangar returns here without the "Back to menu" button)
+        if (instance != null && instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        instance = this;
+
         //Make this script persistent(Not destroy when loading a new level)
         DontDestroyOnLoad(this);
 
@@ -32,6 +42,10 @@ public class MainMenuScript : MonoBehaviour {
 
     void InGameGUI()
     {
+        //Space Shooter: Upgraded scenes (SS_*) have their own menu buttons
+        if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name.StartsWith("SS_"))
+            return;
+
         //Top-right
         GUILayout.BeginArea(new Rect(0, 0, Screen.width, 50));
         GUILayout.BeginHorizontal();
@@ -79,10 +93,16 @@ public class MainMenuScript : MonoBehaviour {
             Application.OpenURL("http://www.M2H.nl");
         }
 
+        //Game 6 (upgraded) lives in the empty middle row
+        if (GUI.Button(new Rect(leftPix + 175, topPix + 240, 250, 40), "SPACE SHOOTER: UPGRADED"))
+        {
+            UnityEngine.SceneManagement.SceneManager.LoadScene("SS_Hangar");
+        }
+
 
         GUI.color = Color.black;
 
-        GUILayout.BeginArea(new Rect(Screen.width/2-150, Screen.height/2-100, 300, 200));
+        GUILayout.BeginArea(new Rect(Screen.width/2-150, Screen.height/2-130, 300, 200));
         GUILayout.BeginHorizontal();
         GUILayout.FlexibleSpace();
 
