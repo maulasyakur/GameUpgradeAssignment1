@@ -90,8 +90,10 @@ namespace SpaceShooter
             {
                 if (u == null) continue;
                 int stacks = run.Offers.StacksOf(u);
-                GUI.enabled = stacks < u.maxStacks;
-                if (GUILayout.Button($"{u.displayName}  ({stacks}/{u.maxStacks})")) run.DevGiveUpgrade(u);
+                int overflow = run.Offers.OverflowCount(u);
+                string count = overflow > 0 ? $"{u.maxStacks}/{u.maxStacks} +{overflow}" : $"{stacks}/{u.maxStacks}";
+                GUI.enabled = run.Offers.CanOffer(u);
+                if (GUILayout.Button($"{u.displayName}  ({count})")) run.DevGiveUpgrade(u);
                 GUI.enabled = true;
             }
 

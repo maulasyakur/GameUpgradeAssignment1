@@ -20,3 +20,6 @@ MonoBehaviour:
   modifiers: []
   heal: 0
   effect: 1
+  overflowModifiers: []
+  overflowHeal: 0
+  overflowRepeatsEffect: 1

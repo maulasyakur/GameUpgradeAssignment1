@@ -24,8 +24,17 @@ namespace SpaceShooter
         public float spawnIntervalMin = 0.3f;
         [Range(0, 1)] public float asteroidChance = 0.12f;
 
+        [Header("Squads: late game grows in numbers, not just HP")]
+        [Tooltip("Max squad size = 1 + (D - 1) * this. Each squad rolls between half that and the max.")]
+        public float squadSizePerThreat = 0.4f;
+        [Min(1)] public int maxSquadSize = 12;
+        [Tooltip("World units between squad members.")]
+        public float formationSpacing = 1.1f;
+        [Tooltip("No new spawns while this many enemies are alive (keeps the frame rate sane).")]
+        [Min(10)] public int maxEnemiesAlive = 120;
+
         [Header("Enemies outscale the player: HP x (1 + hpPerThreat * D)")]
-        public float hpPerThreat = 0.06f;
+        public float hpPerThreat = 0.03f;
 
         [Header("Tier weights by threat (x axis = D)")]
         public AnimationCurve tier1Weight = new AnimationCurve(new Keyframe(1, 1), new Keyframe(6, 0));

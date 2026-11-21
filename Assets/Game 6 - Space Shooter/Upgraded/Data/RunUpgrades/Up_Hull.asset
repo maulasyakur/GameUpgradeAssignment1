@@ -23,3 +23,6 @@ MonoBehaviour:
     percent: 0
   heal: 1
   effect: 0
+  overflowModifiers: []
+  overflowHeal: 1
+  overflowRepeatsEffect: 0

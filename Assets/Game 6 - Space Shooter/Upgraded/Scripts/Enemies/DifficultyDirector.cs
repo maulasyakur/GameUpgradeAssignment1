@@ -81,14 +81,73 @@ namespace SpaceShooter
 
         private void SpawnNormal(float d)
         {
-            Vector2 pos = RandomTopPosition();
+            if (Hitbox.All(Team.Enemy).Count >= settings.maxEnemiesAlive) return;
             if (Random.value < settings.asteroidChance)
             {
-                factory.SpawnAsteroid(pos, HpMultiplier(d));
+                factory.SpawnAsteroid(RandomTopPosition(), HpMultiplier(d));
                 return;
             }
+            SpawnSquad(d);
+        }
+
+        // ---------------------------------------------------------------- squads
+
+        private enum Formation { Line, Vee, Column, Cluster }
+
+        /// <summary>
+        /// A group sharing one design (so it reads as a unit), entering in a formation. Squads grow with threat,
+        /// which is what fills the screen late in a run.
+        /// </summary>
+        private void SpawnSquad(float d)
+        {
+            int size = SquadSize(d);
             EnemyBlueprint bp = factory.Design(Budget(d), TierWeights(d), HpMultiplier(d), false);
-            factory.Spawn(bp, pos);
+            List<Vector2> offsets = FormationOffsets((Formation)Random.Range(0, 4), size, settings.formationSpacing);
+
+            float halfSpan = 0f;
+            foreach (Vector2 o in offsets) halfSpan = Mathf.Max(halfSpan, Mathf.Abs(o.x));
+            float limit = Mathf.Max(0f, ScreenBounds.HalfWidth - 0.8f - halfSpan);
+            float centerX = Random.Range(-limit, limit);
+            float top = ScreenBounds.HalfHeight + 1f;
+
+            foreach (Vector2 o in offsets) factory.Spawn(bp, new Vector2(centerX + o.x, top + o.y));
+        }
+
+        private int SquadSize(float d)
+        {
+            int max = Mathf.Clamp(1 + Mathf.FloorToInt((d - 1f) * settings.squadSizePerThreat), 1, settings.maxSquadSize);
+            return Random.Range(Mathf.Max(1, max / 2), max + 1);
+        }
+
+        /// <summary>Offsets relative to the squad's entry point. Y is always >= 0 so members enter from above in order.</summary>
+        private static List<Vector2> FormationOffsets(Formation formation, int count, float spacing)
+        {
+            var offsets = new List<Vector2>(count);
+            for (int i = 0; i < count; i++)
+            {
+                switch (formation)
+                {
+                    case Formation.Line:
+                        offsets.Add(new Vector2((i - (count - 1) / 2f) * spacing, 0f));
+                        break;
+                    case Formation.Vee:
+                        int rank = (i + 1) / 2;
+                        float side = i % 2 == 1 ? -1f : 1f;
+                        offsets.Add(new Vector2(rank * spacing * side, rank * spacing * 0.8f));
+                        break;
+                    case Formation.Column:
+                        bool twoWide = count > 4;
+                        float x = twoWide ? (i % 2 == 0 ? -0.5f : 0.5f) * spacing : 0f;
+                        offsets.Add(new Vector2(x, (twoWide ? i / 2 : i) * spacing));
+                        break;
+                    default:
+                        float radius = spacing * Mathf.Sqrt(count) * 0.6f;
+                        Vector2 p = Random.insideUnitCircle * radius;
+                        offsets.Add(new Vector2(p.x, p.y + radius));
+                        break;
+                }
+            }
+            return offsets;
         }
 
 

@@ -252,7 +252,7 @@ namespace SpaceShooter
         public void DevGiveUpgrade(RunUpgrade upgrade)
         {
             if (upgrade == null || State == RunState.GameOver) return;
-            if (Offers.StacksOf(upgrade) >= upgrade.maxStacks) return;
+            if (!Offers.CanOffer(upgrade)) return;
             Offers.Apply(upgrade, Player);
         }
 

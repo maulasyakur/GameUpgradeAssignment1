@@ -52,6 +52,8 @@ MonoBehaviour:
     flat: 0
     percent: 0
   loadoutSlots: 2
+  extraLaserDamageShare: 0.35
+  multishotSpreadDegrees: 12
   hulls:
   - {fileID: 11400000, guid: de759196ca8b70643930e07cdb1e2cd2, type: 2}
   - {fileID: 11400000, guid: 945832809af40d14cbdfdcd48ebd5192, type: 2}

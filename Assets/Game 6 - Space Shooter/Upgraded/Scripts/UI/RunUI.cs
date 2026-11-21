@@ -161,14 +161,17 @@ namespace SpaceShooter
             pickerRoot.SetActive(true);
             pickerTitle.text = $"LEVEL {level}!";
             for (int i = cardRow.childCount - 1; i >= 0; i--) Destroy(cardRow.GetChild(i).gameObject);
-            for (int i = 0; i < offers.Count; i++) BuildCard(offers[i], service.StacksOf(offers[i]), i);
+            for (int i = 0; i < offers.Count; i++) BuildCard(offers[i], service, i);
             rerollButton.gameObject.SetActive(rerolls > 0);
             UIFactory.SetButtonLabel(rerollButton, $"REROLL ({rerolls})");
         }
 
-        private void BuildCard(RunUpgrade u, int stacks, int index)
+        private void BuildCard(RunUpgrade u, UpgradeOfferService service, int index)
         {
-            Color rarity = RunUpgrade.RarityColor(u.rarity);
+            // Maxed cards come back as gold "overflow" versions with their repeatable bonus.
+            bool overflow = service.IsOverflow(u);
+            int stacks = service.StacksOf(u);
+            Color rarity = overflow ? RunUpgrade.OverflowColor : RunUpgrade.RarityColor(u.rarity);
             Image card = ui.Panel(cardRow, "Card");
             card.rectTransform.sizeDelta = new Vector2(300, 380);
             var outline = card.gameObject.AddComponent<Outline>();
@@ -182,16 +185,19 @@ namespace SpaceShooter
 
             Text key = ui.Label(card.transform, $"[{index + 1}]", 16, TextAnchor.UpperLeft, UIFactory.DimText);
             UIFactory.Place(key.rectTransform, new Vector2(0f, 1f), new Vector2(60, 24), new Vector2(14, -12));
-            Text rarityText = ui.Label(card.transform, u.rarity.ToString().ToUpper(), 15, TextAnchor.UpperRight, rarity);
+            string tag = overflow ? "OVERFLOW" : u.rarity.ToString().ToUpper();
+            Text rarityText = ui.Label(card.transform, tag, 15, TextAnchor.UpperRight, rarity);
             UIFactory.Place(rarityText.rectTransform, new Vector2(1f, 1f), new Vector2(120, 24), new Vector2(-14, -12));
 
             Image icon = ui.Icon(card.transform, u.icon, new Vector2(84, 84));
             UIFactory.Place(icon.rectTransform, new Vector2(0.5f, 1f), new Vector2(84, 84), new Vector2(0, -48));
-            Text title = ui.Label(card.transform, u.displayName.ToUpper(), 24, TextAnchor.MiddleCenter, rarity);
+            string name = overflow ? $"{u.displayName.ToUpper()} +" : u.displayName.ToUpper();
+            Text title = ui.Label(card.transform, name, 24, TextAnchor.MiddleCenter, rarity);
             UIFactory.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(270, 60), new Vector2(0, -150));
-            Text desc = ui.Label(card.transform, u.description, 17, TextAnchor.UpperCenter, UIFactory.TextColor, true);
+            Text desc = ui.Label(card.transform, overflow ? u.OverflowDescription : u.description, 17, TextAnchor.UpperCenter, UIFactory.TextColor, true);
             UIFactory.Place(desc.rectTransform, new Vector2(0.5f, 1f), new Vector2(260, 110), new Vector2(0, -215));
-            Text owned = ui.Label(card.transform, $"OWNED {stacks}/{u.maxStacks}", 14, TextAnchor.LowerCenter, UIFactory.DimText);
+            string ownedText = overflow ? $"MAXED  +{service.OverflowCount(u)} OVERFLOW" : $"OWNED {stacks}/{u.maxStacks}";
+            Text owned = ui.Label(card.transform, ownedText, 14, TextAnchor.LowerCenter, UIFactory.DimText);
             UIFactory.Place(owned.rectTransform, new Vector2(0.5f, 0f), new Vector2(260, 24), new Vector2(0, 14));
         }
 

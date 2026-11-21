@@ -289,6 +289,7 @@ namespace SpaceShooter.EditorTools
                 {
                     u.displayName = title; u.description = desc; u.icon = S(icon); u.rarity = rarity; u.maxStacks = max;
                     u.modifiers = mods.ToList();
+                    DefaultOverflow(u, name);
                 });
 
             c.runUpgrades = new List<RunUpgrade>
@@ -302,6 +303,7 @@ namespace SpaceShooter.EditorTools
                 {
                     u.displayName = "Hull Repair"; u.description = "+1 max HP and repair 1 HP."; u.icon = S("PNG/Power-ups/pill_red.png");
                     u.rarity = Rarity.Common; u.maxStacks = 4; u.modifiers = new List<StatModifier> { Flat(Stat.MaxHealth, 1) }; u.heal = 1f;
+                    DefaultOverflow(u, "Up_Hull");
                 }),
                 U("Up_Multishot", "Multishot", "+1 laser in a wider fan. Damage is shared across the lasers: best up close.", "PNG/Power-ups/things_gold.png", Rarity.Rare, 3, Flat(Stat.ProjectileCount, 1)),
                 U("Up_Pierce", "Piercing Rounds", "Lasers fly through +1 more enemy.", "PNG/Power-ups/star_silver.png", Rarity.Rare, 3, Flat(Stat.Pierce, 1)),
@@ -311,10 +313,28 @@ namespace SpaceShooter.EditorTools
                 {
                     u.displayName = "Homing Missiles"; u.description = "Launch seeking missiles that crack armor. Stacks fire faster.";
                     u.icon = S("PNG/Power-ups/powerupRed_star.png"); u.rarity = Rarity.Epic; u.maxStacks = 3; u.effect = UpgradeEffect.HomingMissiles;
+                    DefaultOverflow(u, "Up_Homing");
                 }),
                 U("Up_GlassCannon", "Glass Cannon", "+45% damage, but -1 max HP.", "PNG/Power-ups/powerupYellow_star.png", Rarity.Epic, 1,
                     Pct(Stat.Damage, 0.45f), Flat(Stat.MaxHealth, -1)),
             };
+        }
+
+        /// <summary>
+        /// Repeatable bonuses for maxed cards. Left off on purpose: Speed (controls break), Crit and Armor Breaker
+        /// (hard caps), Multishot (fan would cover the screen), Shield (immortality) and Glass Cannon.
+        /// </summary>
+        private static void DefaultOverflow(RunUpgrade u, string name)
+        {
+            switch (name)
+            {
+                case "Up_Damage": u.overflowModifiers = new List<StatModifier> { Pct(Stat.Damage, 0.08f) }; break;
+                case "Up_FireRate": u.overflowModifiers = new List<StatModifier> { Pct(Stat.FireRate, 0.06f) }; break;
+                case "Up_Magnet": u.overflowModifiers = new List<StatModifier> { Flat(Stat.PickupRadius, 0.5f) }; break;
+                case "Up_Pierce": u.overflowModifiers = new List<StatModifier> { Flat(Stat.Pierce, 1) }; break;
+                case "Up_Hull": u.overflowHeal = 1f; break;
+                case "Up_Homing": u.overflowRepeatsEffect = true; break;
+            }
         }
 
         private static void BuildShop(GameConfig c)

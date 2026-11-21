@@ -23,3 +23,9 @@ MonoBehaviour:
     percent: 0.15
   heal: 0
   effect: 0
+  overflowModifiers:
+  - stat: 2
+    flat: 0
+    percent: 0.06
+  overflowHeal: 0
+  overflowRepeatsEffect: 0

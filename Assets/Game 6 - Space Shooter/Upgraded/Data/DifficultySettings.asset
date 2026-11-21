@@ -20,7 +20,7 @@ MonoBehaviour:
   spawnIntervalFactor: 0.15
   spawnIntervalMin: 0.3
   asteroidChance: 0.12
-  hpPerThreat: 0.06
+  hpPerThreat: 0.03
   tier1Weight:
     serializedVersion: 2
     m_Curve:
