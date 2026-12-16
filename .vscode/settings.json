@@ -52,5 +52,5 @@
         "temp/": true,
         "Temp/": true
     },
-    "dotnet.defaultSolution": "GameUpgradeAssignments.slnx"
+    "dotnet.defaultSolution": "GameUpgradeAssignments Unity6000.3.9f1.slnx"
 }
