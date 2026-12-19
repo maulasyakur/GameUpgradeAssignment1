@@ -1417,6 +1417,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   ballPrefab: {fileID: 400000, guid: c6b7676ca4e74361a62f11d5a843a22d, type: 3}
   blockPrefab: {fileID: 400000, guid: 7538233e52d44af6acf146e5959fd16b, type: 3}
+  paddleUpgradeIcon: {fileID: 21300000, guid: 498e852fd9f6c76478ca93df54a9bdad, type: 3}
+  slowTimeUpgradeIcon: {fileID: 21300000, guid: ce85d0eb060ecf94182402615c7268bb, type: 3}
+  extraBallsUpgradeIcon: {fileID: 21300000, guid: 402a4fff5778e3d4ea1e4ccf11e09d1b, type: 3}
+  extraLifeUpgradeIcon: {fileID: 21300000, guid: 839cc9f6ef929934cbfead6c01bc965a, type: 3}
 --- !u!114 &326
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1430,6 +1434,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   moveSpeed: 15
+  leftWall: {fileID: 264}
+  rightWall: {fileID: 266}
 --- !u!1001 &381
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -6,13 +6,21 @@ namespace Game4Upgrade
     {
         public float moveSpeed = 15.0f;
 
-        private const float minimumX = -14.0f;
-        private const float maximumX = 14.0f;
+        [SerializeField] private Collider leftWall;
+        [SerializeField] private Collider rightWall;
+
         private Camera gameCamera;
+        private Collider paddleCollider;
 
         private void Start()
         {
             gameCamera = Camera.main;
+            paddleCollider = GetComponent<Collider>();
+
+            if (leftWall == null || rightWall == null || paddleCollider == null)
+            {
+                Debug.LogError("Paddle requires its collider and references to both side-wall colliders.");
+            }
         }
 
         private void Update()
@@ -36,7 +44,13 @@ namespace Game4Upgrade
                 targetX += Input.GetAxis("Horizontal") * moveSpeed * Time.deltaTime;
             }
 
-            targetX = Mathf.Clamp(targetX, minimumX, maximumX);
+            if (leftWall != null && rightWall != null && paddleCollider != null)
+            {
+                float minimumX = leftWall.bounds.max.x + paddleCollider.bounds.extents.x;
+                float maximumX = rightWall.bounds.min.x - paddleCollider.bounds.extents.x;
+                targetX = Mathf.Clamp(targetX, minimumX, maximumX);
+            }
+
             transform.position = new Vector3(targetX, transform.position.y, transform.position.z);
         }
 

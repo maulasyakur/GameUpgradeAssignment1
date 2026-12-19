@@ -27,6 +27,7 @@ namespace Game4Upgrade
             body = GetComponent<Rigidbody>();
             body.linearVelocity = Vector3.zero;
             body.isKinematic = true;
+            body.constraints |= RigidbodyConstraints.FreezePositionY;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         }
 
@@ -69,6 +70,11 @@ namespace Game4Upgrade
         {
             attachedPaddle = null;
             body.isKinematic = false;
+            direction = Vector3.ProjectOnPlane(direction, Vector3.up);
+            if (direction.sqrMagnitude < 0.001f)
+            {
+                direction = Vector3.forward;
+            }
             body.linearVelocity = direction.normalized * maxVelocity;
         }
 

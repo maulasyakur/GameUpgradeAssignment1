@@ -13,6 +13,10 @@ namespace Game4Upgrade
 
         public Transform ballPrefab;
         public Transform blockPrefab;
+        [SerializeField] private Sprite paddleUpgradeIcon;
+        [SerializeField] private Sprite slowTimeUpgradeIcon;
+        [SerializeField] private Sprite extraBallsUpgradeIcon;
+        [SerializeField] private Sprite extraLifeUpgradeIcon;
 
         private const int maxLevels = 5;
         private const int startingLives = 3;
@@ -30,6 +34,7 @@ namespace Game4Upgrade
         private float normalFixedDeltaTime;
         private bool lifeLossHandled;
         private Coroutine slowTimeRoutine;
+        private Coroutine paddleExtensionRoutine;
         private readonly List<GameObject> powerUps = new List<GameObject>();
 
         public bool IsPlaying
@@ -289,14 +294,26 @@ namespace Game4Upgrade
 
         private void SpawnPowerUp(Vector3 position)
         {
-            BreakoutUpgrade upgrade = (BreakoutUpgrade)Random.Range(0, 4);
-            GameObject pickup = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            pickup.name = upgrade + " Upgrade";
-            pickup.transform.position = position;
-            pickup.transform.localScale = Vector3.one * 0.65f;
+            int upgradeCount = lives >= startingLives ? 3 : 4;
+            BreakoutUpgrade upgrade = (BreakoutUpgrade)Random.Range(0, upgradeCount);
+            Sprite icon = GetUpgradeIcon(upgrade);
+            if (icon == null)
+            {
+                Debug.LogError("An upgrade icon is missing for " + upgrade + ".");
+                return;
+            }
 
-            Collider pickupCollider = pickup.GetComponent<Collider>();
+            GameObject pickup = new GameObject(upgrade + " Upgrade");
+            pickup.transform.position = position;
+            pickup.transform.rotation = Quaternion.Euler(-90.0f, 180.0f, 0.0f);
+            pickup.transform.localScale = Vector3.one * 7.0f;
+
+            SpriteRenderer pickupRenderer = pickup.AddComponent<SpriteRenderer>();
+            pickupRenderer.sprite = icon;
+
+            BoxCollider pickupCollider = pickup.AddComponent<BoxCollider>();
             pickupCollider.isTrigger = true;
+            pickupCollider.size = new Vector3(0.8f, 0.8f, 0.2f) / 5.0f;
 
             Rigidbody body = pickup.AddComponent<Rigidbody>();
             body.isKinematic = true;
@@ -305,6 +322,23 @@ namespace Game4Upgrade
             PowerUp powerUp = pickup.AddComponent<PowerUp>();
             powerUp.Initialize(upgrade);
             powerUps.Add(pickup);
+        }
+
+        private Sprite GetUpgradeIcon(BreakoutUpgrade upgrade)
+        {
+            switch (upgrade)
+            {
+                case BreakoutUpgrade.ExtendPaddle:
+                    return paddleUpgradeIcon;
+                case BreakoutUpgrade.SlowTime:
+                    return slowTimeUpgradeIcon;
+                case BreakoutUpgrade.ExtraBalls:
+                    return extraBallsUpgradeIcon;
+                case BreakoutUpgrade.ExtraLife:
+                    return extraLifeUpgradeIcon;
+                default:
+                    return null;
+            }
         }
 
         public void CollectUpgrade(BreakoutUpgrade upgrade, GameObject pickup)
@@ -317,6 +351,11 @@ namespace Game4Upgrade
                     Vector3 scale = paddle.transform.localScale;
                     scale.x = Mathf.Min(scale.x * 1.4f, basePaddleScaleX * 2.0f);
                     paddle.transform.localScale = scale;
+                    if (paddleExtensionRoutine != null)
+                    {
+                        StopCoroutine(paddleExtensionRoutine);
+                    }
+                    paddleExtensionRoutine = StartCoroutine(PaddleExtensionDuration());
                     break;
                 case BreakoutUpgrade.SlowTime:
                     if (slowTimeRoutine != null)
@@ -329,7 +368,7 @@ namespace Game4Upgrade
                     SpawnExtraBalls();
                     break;
                 case BreakoutUpgrade.ExtraLife:
-                    lives = Mathf.Min(lives + 1, 5);
+                    lives = Mathf.Min(lives + 1, startingLives);
                     break;
             }
 
@@ -346,6 +385,13 @@ namespace Game4Upgrade
             slowTimeRoutine = null;
         }
 
+        private IEnumerator PaddleExtensionDuration()
+        {
+            yield return new WaitForSecondsRealtime(8.0f);
+            paddle.ResetPaddle(basePaddleScaleX);
+            paddleExtensionRoutine = null;
+        }
+
         private void SpawnExtraBalls()
         {
             Ball[] existingBalls = FindObjectsByType<Ball>(FindObjectsSortMode.None);
@@ -356,10 +402,15 @@ namespace Game4Upgrade
                     continue;
                 }
 
-                Vector3 velocity = existingBalls[i].Velocity;
+                Vector3 planarVelocity = Vector3.ProjectOnPlane(existingBalls[i].Velocity, Vector3.up);
+                if (planarVelocity.sqrMagnitude < 0.001f)
+                {
+                    planarVelocity = Vector3.forward;
+                }
+
                 for (int angle = -25; angle <= 25; angle += 50)
                 {
-                    Vector3 direction = Quaternion.AngleAxis(angle, Vector3.up) * velocity.normalized;
+                    Vector3 direction = Quaternion.AngleAxis(angle, Vector3.up) * planarVelocity.normalized;
                     Ball extraBall = Instantiate(ballPrefab, existingBalls[i].transform.position, Quaternion.identity)
                         .GetComponent<Ball>();
                     if (extraBall == null)
@@ -435,6 +486,11 @@ namespace Game4Upgrade
             {
                 StopCoroutine(slowTimeRoutine);
                 slowTimeRoutine = null;
+            }
+            if (paddleExtensionRoutine != null)
+            {
+                StopCoroutine(paddleExtensionRoutine);
+                paddleExtensionRoutine = null;
             }
 
             Time.timeScale = 1.0f;

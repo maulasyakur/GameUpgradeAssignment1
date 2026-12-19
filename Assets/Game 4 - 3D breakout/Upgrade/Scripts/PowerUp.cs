@@ -11,11 +11,6 @@ namespace Game4Upgrade
         public void Initialize(BreakoutUpgrade type)
         {
             upgrade = type;
-            Renderer pickupRenderer = GetComponent<Renderer>();
-            if (pickupRenderer != null)
-            {
-                pickupRenderer.material.color = GetColor(type);
-            }
         }
 
         private void Update()
@@ -39,21 +34,6 @@ namespace Game4Upgrade
                 BreakoutGame.Instance.IsPlaying)
             {
                 BreakoutGame.Instance.CollectUpgrade(upgrade, gameObject);
-            }
-        }
-
-        private Color GetColor(BreakoutUpgrade type)
-        {
-            switch (type)
-            {
-                case BreakoutUpgrade.ExtendPaddle:
-                    return Color.cyan;
-                case BreakoutUpgrade.SlowTime:
-                    return Color.blue;
-                case BreakoutUpgrade.ExtraBalls:
-                    return Color.yellow;
-                default:
-                    return Color.green;
             }
         }
     }
