@@ -3,14 +3,15 @@ using UnityEngine;
 namespace Game4Upgrade
 {
     /// <summary>
-    /// Makes the game look like it is playing on a black plastic CRT TV.
+    /// Makes the game look like it is playing on an old CRT TV.
     ///
-    /// - Shrinks the camera to a 4:3 "glass" rectangle in the middle of the window (the mouse still works,
-    ///   because the paddle aims with Camera.ScreenPointToRay, which respects the camera rectangle).
-    /// - Runs a post-process on the camera (scanlines, curvature, glow, vignette, grain).
-    /// - Draws the casing around the glass with IMGUI, from small textures generated in code, so no
-    ///   art assets are needed: grained plastic, a lit bevel, speaker grills on both sides, and a bottom
-    ///   panel with working SFX and MUSIC volume knobs (drag up/down or use the mouse wheel).
+    /// - The TV is a photo (Resources/Game4UpgradeCrt/crt_tv_texture.png) drawn over the whole window, scaled to fit.
+    ///   The screen in the photo is transparent (SourceArt/CutScreen.ps1 cuts it out), and the game camera is shrunk to
+    ///   the rectangle of that opening, so the game shows through it. The mouse still works, because the paddle aims
+    ///   with Camera.ScreenPointToRay, which respects the camera rectangle.
+    /// - A post-process on the camera adds scanlines, curvature, glow, vignette and grain.
+    /// - The first two knobs on the photo's bottom panel are working SFX and MUSIC volume controls (drag up/down or use
+    ///   the mouse wheel), and the power button switches the TV off, which quits the game.
     ///   BreakoutGame calls DrawFrame() at the end of its OnGUI.
     ///
     /// Added to Camera.main at runtime, like CameraShake, so the scene file is untouched.
@@ -19,14 +20,12 @@ namespace Game4Upgrade
     {
         public static CrtScreen Instance { get; private set; }
 
-        [Header("Layout")]
-        [SerializeField] private float aspect = 4.0f / 3.0f;
-        // Casing thickness around the glass, as a fraction of the window height.
-        [SerializeField] private float marginFraction = 0.055f;
-        // Taller bottom strip holding the volume knobs, brand label and power LED.
+        [Header("TV")]
+        // Working knobs and power button on the bottom panel. Off leaves just the photo (and the power LED).
         [SerializeField] private bool showControlPanel = true;
-        [SerializeField] private float controlPanelFraction = 0.09f;
         [SerializeField] private string brandName = "BRIKTRON";
+        // Keeps the HUD away from the glass border, which is rounded and bulges. As a fraction of the glass height.
+        [SerializeField] private float safeInsetFraction = 0.03f;
 
         [Header("Screen effect")]
         [SerializeField] private bool effectsEnabled = true;
@@ -39,28 +38,43 @@ namespace Game4Upgrade
         [SerializeField] private float roll = 0.015f;
 
         private const string shaderName = "Hidden/Game4Upgrade/Crt";
-        private const float cornerFraction = 0.055f;   // glass corner radius, as a fraction of the glass height
-        private const float lipRatio = 0.45f;          // width of the bevel around the glass, relative to the corner radius
-        private const int cornerTextureSize = 128;
+        private const string photoResource = "Game4UpgradeCrt/crt_tv_texture";
 
-        // How brightly each side of the bevel catches the light (light comes from above).
-        private const float bevelPeak = 0.30f;
-        private const float topLight = 0.5f;
-        private const float sideLight = 0.8f;
-        private const float bottomLight = 1.0f;
+        // Everything below is measured on the TV photo, in photo pixels (y counts down from the top).
+        private const float photoWidth = 2688.0f;
+        private const float photoHeight = 1512.0f;
+        // The transparent opening the picture shows through (printed by SourceArt/CutScreen.ps1).
+        private static readonly Rect photoGlass = new Rect(563.0f, 135.0f, 1561.0f, 1179.0f);
+        // Bottom panel: the red power LED, the power rocker (its whole housing, its face and the engraved symbol),
+        // the SFX and MUSIC knobs (the third knob to their right is only decoration) and the blank plate for the brand name.
+        private static readonly Vector2 photoLed = new Vector2(835.8f, 1444.0f);
+        private static readonly Rect photoPowerButton = new Rect(720.0f, 1423.0f, 89.0f, 45.0f);
+        private static readonly Rect photoPowerFace = new Rect(724.0f, 1427.0f, 84.0f, 36.0f);
+        private static readonly Vector2 photoPowerSymbol = new Vector2(764.7f, 1446.3f);
+        private static readonly Vector2[] photoKnobs = { new Vector2(938.5f, 1444.0f), new Vector2(1049.25f, 1444.0f) };
+        private const float photoKnobRadius = 30.5f;
+        private static readonly Rect photoLabelPlate = new Rect(1262.0f, 1426.0f, 163.0f, 39.0f);
+        // Free space under the knobs (below their tick marks, above the edge of the panel), where their labels go.
+        private const float photoKnobLabelTop = 1480.0f;
+        private const float photoKnobLabelHeight = 18.0f;
 
-        private const float knobMinAngle = -135.0f;
-        private const float knobMaxAngle = 135.0f;
+        // The photo's tick marks run from the lower left round the top to the lower right.
+        private const float knobMinAngle = -142.5f;
+        private const float knobMaxAngle = 142.5f;
         private const float osdSeconds = 1.6f;
         private const float powerOffSeconds = 0.6f;
 
-        private static readonly Color casingColor = new Color(0.125f, 0.125f, 0.135f, 1.0f);
         private static readonly Color labelColor = new Color(0.55f, 0.55f, 0.6f, 1.0f);
+        private static readonly Color barColor = new Color(0.01f, 0.01f, 0.012f, 1.0f);
 
         private Camera targetCamera;
         private Material material;
+        private Texture2D photoTexture;
+        private bool photoWarned;
         private bool active = true;
         private Rect glassRect;
+        private Rect photoRect;
+        private float photoScale = 1.0f;
         private int layoutWidth;
         private int layoutHeight;
 
@@ -76,36 +90,13 @@ namespace Game4Upgrade
         private float powerOffStart = -1.0f;
         private bool quitIssued;
 
-        private Texture2D casingTexture;
-        private Texture2D sheenTexture;
-        private Texture2D shadeTexture;
-        private Texture2D stripTop;
-        private Texture2D stripBottom;
-        private Texture2D stripSide;
-        private Texture2D cornerTop;
-        private Texture2D cornerBottom;
         private Texture2D glareTexture;
         private Texture2D ledTexture;
         private Texture2D knobTexture;
-        private Texture2D powerBodyTexture;
         private Texture2D powerIconTexture;
+        private Texture2D roundedTexture;
 
-        private struct BottomLayout
-        {
-            public float areaHeight;
-            public float centreY;
-            public float radius;
-            public float labelSize;
-            public float smallLabelSize;
-            public float knobSize;
-            public Vector2 sfxCentre;
-            public Vector2 musicCentre;
-            public Vector2 powerCentre;
-            public float powerSize;
-            public Vector2 ledCentre;
-        }
-
-        /// <summary>True while the CRT look (bezel + camera rectangle + effect) is on.</summary>
+        /// <summary>True while the CRT look (TV photo + camera rectangle + effect) is on.</summary>
         public bool Active
         {
             get { return active; }
@@ -125,17 +116,11 @@ namespace Game4Upgrade
             set { effectsEnabled = value; }
         }
 
+        /// <summary>Whether the knobs and the power button on the bottom panel work.</summary>
         public bool ShowControlPanel
         {
             get { return showControlPanel; }
-            set
-            {
-                if (showControlPanel != value)
-                {
-                    showControlPanel = value;
-                    Layout();
-                }
-            }
+            set { showControlPanel = value; }
         }
 
         /// <summary>The visible picture area in IMGUI coordinates (y counts down from the top). The whole window when the CRT look is off.</summary>
@@ -144,13 +129,28 @@ namespace Game4Upgrade
             get { return active ? glassRect : new Rect(0.0f, 0.0f, Screen.width, Screen.height); }
         }
 
+        /// <summary>The glass rectangle pulled in from its rounded border, for text and menus that must not be cut off.</summary>
+        public Rect SafeRect
+        {
+            get
+            {
+                if (!active)
+                {
+                    return new Rect(0.0f, 0.0f, Screen.width, Screen.height);
+                }
+
+                float inset = Mathf.Round(glassRect.height * safeInsetFraction);
+                return new Rect(glassRect.x + inset, glassRect.y + inset, glassRect.width - 2.0f * inset, glassRect.height - 2.0f * inset);
+            }
+        }
+
         /// <summary>True from the moment the power button is pressed until the game quits.</summary>
         public bool PoweringOff
         {
             get { return powerOffStart >= 0.0f; }
         }
 
-        /// <summary>False while the mouse is over the casing (so clicks on the knobs don't launch the ball), and while powering off.</summary>
+        /// <summary>False while the mouse is over the TV's casing (so clicks on the knobs don't launch the ball), and while powering off.</summary>
         public bool IsPointerInGlass()
         {
             if (!active)
@@ -195,9 +195,10 @@ namespace Game4Upgrade
             }
             else
             {
-                Debug.LogWarning("CRT shader '" + shaderName + "' was not found or is not supported. Showing the bezel without the screen effect.");
+                Debug.LogWarning("CRT shader '" + shaderName + "' was not found or is not supported. Showing the TV without the screen effect.");
             }
 
+            photoTexture = Resources.Load<Texture2D>(photoResource);
             Layout();
         }
 
@@ -214,19 +215,11 @@ namespace Game4Upgrade
             }
 
             Destroy(material);
-            Destroy(casingTexture);
-            Destroy(sheenTexture);
-            Destroy(shadeTexture);
-            Destroy(stripTop);
-            Destroy(stripBottom);
-            Destroy(stripSide);
-            Destroy(cornerTop);
-            Destroy(cornerBottom);
             Destroy(glareTexture);
             Destroy(ledTexture);
             Destroy(knobTexture);
-            Destroy(powerBodyTexture);
             Destroy(powerIconTexture);
+            Destroy(roundedTexture);
 
             // The switch-off animation fades the sound out; put it back for the next time.
             if (PoweringOff)
@@ -245,6 +238,7 @@ namespace Game4Upgrade
             }
         }
 
+        // Fits the whole photo into the window (black bars if the window isn't 16:9) and puts the camera in its opening.
         private void Layout()
         {
             if (targetCamera == null)
@@ -264,27 +258,31 @@ namespace Game4Upgrade
                 return;
             }
 
-            float margin = Mathf.Round(height * marginFraction);
-            float panelExtra = showControlPanel ? Mathf.Round(height * controlPanelFraction) : 0.0f;
-            float availableHeight = height - 2.0f * margin - panelExtra;
-            float availableWidth = width - 2.0f * margin;
+            float scale = Mathf.Min(width / photoWidth, height / photoHeight);
+            float drawnWidth = Mathf.Round(photoWidth * scale);
+            float drawnHeight = Mathf.Round(photoHeight * scale);
+            photoRect = new Rect(Mathf.Round((width - drawnWidth) * 0.5f), Mathf.Round((height - drawnHeight) * 0.5f), drawnWidth, drawnHeight);
+            photoScale = drawnWidth / photoWidth;
 
-            // Largest 4:3 rectangle that fits; in a window narrower than 4:3 the width decides instead.
-            float glassHeight = availableHeight;
-            float glassWidth = glassHeight * aspect;
-            if (glassWidth > availableWidth)
-            {
-                glassWidth = availableWidth;
-                glassHeight = glassWidth / aspect;
-            }
+            // Whole pixels, so the picture meets the edge of the opening cleanly.
+            Rect glass = PhotoToWindow(photoGlass);
+            float left = Mathf.Round(glass.xMin);
+            float top = Mathf.Round(glass.yMin);
+            float right = Mathf.Round(glass.xMax);
+            float bottom = Mathf.Round(glass.yMax);
 
-            glassWidth = Mathf.Round(glassWidth * 0.5f) * 2.0f;
-            glassHeight = Mathf.Round(glassHeight * 0.5f) * 2.0f;
-            float x = Mathf.Round((width - glassWidth) * 0.5f);
-            float y = Mathf.Round(margin + (availableHeight - glassHeight) * 0.5f);
+            glassRect = Rect.MinMaxRect(left, top, right, bottom);
+            targetCamera.rect = new Rect(left / width, (height - bottom) / height, (right - left) / width, (bottom - top) / height);
+        }
 
-            glassRect = new Rect(x, y, glassWidth, glassHeight);
-            targetCamera.rect = new Rect(x / width, (height - y - glassHeight) / height, glassWidth / width, glassHeight / height);
+        private Vector2 PhotoToWindow(Vector2 point)
+        {
+            return new Vector2(photoRect.x + point.x * photoScale, photoRect.y + point.y * photoScale);
+        }
+
+        private Rect PhotoToWindow(Rect rect)
+        {
+            return new Rect(photoRect.x + rect.x * photoScale, photoRect.y + rect.y * photoScale, rect.width * photoScale, rect.height * photoScale);
         }
 
         private void OnRenderImage(RenderTexture source, RenderTexture destination)
@@ -359,8 +357,8 @@ namespace Game4Upgrade
                 case EventType.MouseDrag:
                     if (GUIUtility.hotControl == id)
                     {
-                        // About three knob-heights of dragging covers the whole range.
-                        SetVolume(knob, dragStartValue + (dragStartY - current.mousePosition.y) / (knobSize * 3.0f));
+                        // About four knob-heights of dragging covers the whole range.
+                        SetVolume(knob, dragStartValue + (dragStartY - current.mousePosition.y) / (knobSize * 4.0f));
                         current.Use();
                     }
                     break;
@@ -389,7 +387,7 @@ namespace Game4Upgrade
         }
 
         // ------------------------------------------------------------------------------------------
-        // Drawing the casing (called from BreakoutGame.OnGUI, after the HUD)
+        // Drawing the TV (called from BreakoutGame.OnGUI, after the HUD)
         // ------------------------------------------------------------------------------------------
 
         public void DrawFrame()
@@ -401,17 +399,12 @@ namespace Game4Upgrade
 
             EnsureTextures();
 
-            float width = Screen.width;
-            float height = Screen.height;
-            Rect glass = glassRect;
-
-            BottomLayout bottom;
-            bool hasBottom = TryGetBottomLayout(glass, out bottom);
-            if (hasBottom && showControlPanel)
+            if (showControlPanel)
             {
-                HandleKnob(0, bottom.sfxCentre, bottom.knobSize);
-                HandleKnob(1, bottom.musicCentre, bottom.knobSize);
-                HandlePowerButton(bottom);
+                float knobSize = photoKnobRadius * 2.0f * photoScale;
+                HandleKnob(0, PhotoToWindow(photoKnobs[0]), knobSize);
+                HandleKnob(1, PhotoToWindow(photoKnobs[1]), knobSize);
+                HandlePowerButton();
             }
 
             if (Event.current.type != EventType.Repaint)
@@ -419,40 +412,42 @@ namespace Game4Upgrade
                 return;
             }
 
-            DrawGlare(glass);
-            DrawVolumeReadout(glass);
-            DrawPowerOff(glass);
+            // These go on the glass, under the photo, which trims them to the screen's rounded shape.
+            DrawGlare(glassRect);
+            DrawVolumeReadout(SafeRect);
+            DrawPowerOff(glassRect);
 
-            DrawCasing(new Rect(0.0f, 0.0f, width, glass.yMin), width, height);
-            DrawCasing(new Rect(0.0f, glass.yMax, width, height - glass.yMax), width, height);
-            DrawCasing(new Rect(0.0f, glass.yMin, glass.xMin, glass.height), width, height);
-            DrawCasing(new Rect(glass.xMax, glass.yMin, width - glass.xMax, glass.height), width, height);
-
-            DrawSpeakerGrills(glass, width);
-            DrawBevel(glass);
-
-            if (hasBottom)
-            {
-                DrawBottomDetails(glass, bottom);
-            }
+            DrawPhoto();
+            DrawPanelDetails();
         }
 
-        private void DrawCasing(Rect area, float windowWidth, float windowHeight)
+        private void DrawPhoto()
         {
-            if (area.width <= 0.0f || area.height <= 0.0f)
+            float width = Screen.width;
+            float height = Screen.height;
+
+            // Black bars when the window isn't 16:9.
+            RetroUi.Fill(new Rect(0.0f, 0.0f, width, photoRect.yMin), barColor);
+            RetroUi.Fill(new Rect(0.0f, photoRect.yMax, width, height - photoRect.yMax), barColor);
+            RetroUi.Fill(new Rect(0.0f, photoRect.yMin, photoRect.xMin, photoRect.height), barColor);
+            RetroUi.Fill(new Rect(photoRect.xMax, photoRect.yMin, width - photoRect.xMax, photoRect.height), barColor);
+
+            if (photoTexture != null)
             {
+                GUI.DrawTexture(photoRect, photoTexture, ScaleMode.StretchToFill, true);
                 return;
             }
 
-            // Plastic grain, tiled one texel per pixel.
-            GUI.DrawTextureWithTexCoords(area, casingTexture,
-                new Rect(0.0f, 0.0f, area.width / casingTexture.width, area.height / casingTexture.height));
-
-            // Window-wide lighting, continuous across the four pieces: a soft glossy highlight from the top left,
-            // then shading that darkens towards the window corners.
-            Rect windowUv = new Rect(area.x / windowWidth, 1.0f - area.yMax / windowHeight, area.width / windowWidth, area.height / windowHeight);
-            GUI.DrawTextureWithTexCoords(area, sheenTexture, windowUv);
-            GUI.DrawTextureWithTexCoords(area, shadeTexture, windowUv);
+            // The photo is missing: plain black around the picture instead.
+            if (!photoWarned)
+            {
+                photoWarned = true;
+                Debug.LogWarning("TV photo '" + photoResource + "' was not found in a Resources folder. Showing a plain black frame.");
+            }
+            RetroUi.Fill(new Rect(photoRect.xMin, photoRect.yMin, photoRect.width, glassRect.yMin - photoRect.yMin), barColor);
+            RetroUi.Fill(new Rect(photoRect.xMin, glassRect.yMax, photoRect.width, photoRect.yMax - glassRect.yMax), barColor);
+            RetroUi.Fill(new Rect(photoRect.xMin, glassRect.yMin, glassRect.xMin - photoRect.xMin, glassRect.height), barColor);
+            RetroUi.Fill(new Rect(glassRect.xMax, glassRect.yMin, photoRect.xMax - glassRect.xMax, glassRect.height), barColor);
         }
 
         private void DrawGlare(Rect glass)
@@ -463,7 +458,7 @@ namespace Game4Upgrade
         }
 
         // Green on-screen readout (like an old TV's volume display) shown for a moment after a knob changes.
-        private void DrawVolumeReadout(Rect glass)
+        private void DrawVolumeReadout(Rect area)
         {
             float remaining = osdUntil - Time.unscaledTime;
             if (remaining <= 0.0f)
@@ -472,9 +467,9 @@ namespace Game4Upgrade
             }
 
             float alpha = Mathf.Clamp01(remaining / 0.3f);
-            int size = RetroUi.BaseSize(glass);
-            float x = glass.x + size * 1.5f;
-            float y = glass.y + size * 4.6f;
+            int size = RetroUi.BaseSize(area);
+            float x = area.x + size * 1.5f;
+            float y = area.y + size * 4.6f;
             Color green = new Color(RetroUi.Green.r, RetroUi.Green.g, RetroUi.Green.b, alpha);
 
             RetroUi.Text(new Rect(x, y, size * 8.0f, size * 1.6f), osdName, size, green, TextAnchor.MiddleLeft);
@@ -490,117 +485,21 @@ namespace Game4Upgrade
             }
         }
 
-        // Speaker grills in the wide side panels. Skipped when the window is too narrow to have any.
-        private void DrawSpeakerGrills(Rect glass, float windowWidth)
+        // Brand name, power LED, and (when the control panel is on) the knobs and power button, all on top of the photo.
+        private void DrawPanelDetails()
         {
-            float lip = Mathf.Round(Mathf.Round(glass.height * cornerFraction) * lipRatio);
-            float leftSpace = glass.xMin - lip;
-            float rightSpace = windowWidth - (glass.xMax + lip);
-            float space = Mathf.Min(leftSpace, rightSpace);
-            if (space < 120.0f)
-            {
-                return;
-            }
+            // Brand name on the blank plate: the largest pixel-font size that fits it.
+            Rect plate = PhotoToWindow(photoLabelPlate);
+            float fit = Mathf.Min(plate.width * 0.8f / Mathf.Max(1, brandName.Length), plate.height * 0.6f);
+            RetroUi.Text(plate, brandName, Mathf.Max(8, Mathf.FloorToInt(fit / 8.0f) * 8), labelColor, TextAnchor.MiddleCenter, false);
 
-            float grillWidth = Mathf.Round(Mathf.Min(space * 0.5f, glass.height * 0.2f));
-            float grillHeight = Mathf.Round(glass.height * 0.55f);
-            float top = Mathf.Round(glass.center.y - grillHeight * 0.5f);
-
-            DrawGrill(new Rect(Mathf.Round(leftSpace * 0.5f - grillWidth * 0.5f), top, grillWidth, grillHeight));
-            DrawGrill(new Rect(Mathf.Round(windowWidth - rightSpace * 0.5f - grillWidth * 0.5f), top, grillWidth, grillHeight));
-        }
-
-        // A recessed plate with horizontal slats: each slat is a dark slot with a light lower edge catching the light.
-        private static void DrawGrill(Rect area)
-        {
-            float pitch = Mathf.Max(6.0f, Mathf.Round(area.height / 24.0f));
-            float slotHeight = Mathf.Max(3.0f, Mathf.Round(pitch * 0.5f));
-            float edge = Mathf.Max(1.0f, Mathf.Round(pitch * 0.12f));
-            float pad = Mathf.Round(pitch * 1.1f);
-
-            Rect plate = new Rect(area.x - pad, area.y - pad, area.width + 2.0f * pad, area.height + 2.0f * pad);
-            RetroUi.Fill(plate, new Color(0.035f, 0.035f, 0.04f, 1.0f));
-            RetroUi.Frame(plate, edge, new Color(0.22f, 0.22f, 0.25f, 1.0f));
-
-            int count = Mathf.Max(1, Mathf.FloorToInt(area.height / pitch));
-            float startY = area.y + (area.height - count * pitch) * 0.5f + (pitch - slotHeight) * 0.5f;
-            Color slot = new Color(0.004f, 0.004f, 0.006f, 1.0f);
-            Color highlight = new Color(0.27f, 0.27f, 0.3f, 1.0f);
-            for (int i = 0; i < count; i++)
-            {
-                float y = Mathf.Round(startY + i * pitch);
-                RetroUi.Fill(new Rect(area.x, y, area.width, slotHeight), slot);
-                RetroUi.Fill(new Rect(area.x, y + slotHeight, area.width, edge), highlight);
-            }
-        }
-
-        // The sloped lip around the glass: four straight strips plus four corner tiles that also hide the picture's square corners.
-        private void DrawBevel(Rect glass)
-        {
-            float radius = Mathf.Round(glass.height * cornerFraction);
-            float lip = Mathf.Round(radius * lipRatio);
-            float tile = radius + lip;
-            float straightWidth = glass.width - 2.0f * radius;
-            float straightHeight = glass.height - 2.0f * radius;
-
-            GUI.DrawTextureWithTexCoords(new Rect(glass.xMin + radius, glass.yMin - lip, straightWidth, lip), stripTop, new Rect(0.0f, 0.0f, 1.0f, 1.0f));
-            GUI.DrawTextureWithTexCoords(new Rect(glass.xMin + radius, glass.yMax, straightWidth, lip), stripBottom, new Rect(0.0f, 1.0f, 1.0f, -1.0f));
-            GUI.DrawTextureWithTexCoords(new Rect(glass.xMin - lip, glass.yMin + radius, lip, straightHeight), stripSide, new Rect(1.0f, 0.0f, -1.0f, 1.0f));
-            GUI.DrawTextureWithTexCoords(new Rect(glass.xMax, glass.yMin + radius, lip, straightHeight), stripSide, new Rect(0.0f, 0.0f, 1.0f, 1.0f));
-
-            GUI.DrawTextureWithTexCoords(new Rect(glass.xMin - lip, glass.yMin - lip, tile, tile), cornerTop, new Rect(0.0f, 0.0f, 1.0f, 1.0f));
-            GUI.DrawTextureWithTexCoords(new Rect(glass.xMax - radius, glass.yMin - lip, tile, tile), cornerTop, new Rect(1.0f, 0.0f, -1.0f, 1.0f));
-            GUI.DrawTextureWithTexCoords(new Rect(glass.xMin - lip, glass.yMax - radius, tile, tile), cornerBottom, new Rect(0.0f, 1.0f, 1.0f, -1.0f));
-            GUI.DrawTextureWithTexCoords(new Rect(glass.xMax - radius, glass.yMax - radius, tile, tile), cornerBottom, new Rect(1.0f, 1.0f, -1.0f, -1.0f));
-        }
-
-        // Where everything under the glass goes. Also used for the knobs' mouse input.
-        private bool TryGetBottomLayout(Rect glass, out BottomLayout layout)
-        {
-            layout = new BottomLayout();
-
-            float radius = Mathf.Round(glass.height * cornerFraction);
-            float lip = Mathf.Round(radius * lipRatio);
-            float top = glass.yMax + lip;
-            float areaHeight = Screen.height - top;
-            if (areaHeight < 12.0f)
-            {
-                return false;
-            }
-
-            layout.areaHeight = areaHeight;
-            layout.radius = radius;
-            layout.centreY = top + areaHeight * 0.5f;
-            layout.labelSize = Mathf.Max(8.0f, Mathf.Round(areaHeight * (showControlPanel ? 0.16f : 0.3f) / 8.0f) * 8.0f);
-            layout.smallLabelSize = Mathf.Max(8.0f, Mathf.Round(areaHeight * 0.09f / 8.0f) * 8.0f);
-            layout.knobSize = Mathf.Round(areaHeight * 0.5f);
-
-            float knobY = top + areaHeight * 0.42f;
-            layout.sfxCentre = new Vector2(glass.x + radius + layout.knobSize * 0.9f, knobY);
-            layout.musicCentre = new Vector2(layout.sfxCentre.x + layout.knobSize * 2.1f, knobY);
-
-            // Power button at the right end, with its LED just to the left. Without the control panel, only the LED.
-            layout.powerSize = Mathf.Round(areaHeight * 0.34f);
-            layout.powerCentre = new Vector2(glass.xMax - radius - layout.powerSize * 0.5f, knobY);
-            layout.ledCentre = showControlPanel
-                ? new Vector2(layout.powerCentre.x - layout.powerSize * 1.1f, knobY)
-                : new Vector2(glass.xMax - radius, layout.centreY);
-            return true;
-        }
-
-        // Brand label and power LED, plus the two volume knobs when the control panel is shown.
-        private void DrawBottomDetails(Rect glass, BottomLayout layout)
-        {
-            RetroUi.Text(new Rect(glass.x, layout.centreY - layout.labelSize, glass.width, layout.labelSize * 2.0f), brandName,
-                Mathf.RoundToInt(layout.labelSize), labelColor, TextAnchor.MiddleCenter, false);
-
-            // Power LED with a soft glow.
-            float ledSize = Mathf.Max(8.0f, Mathf.Round(layout.areaHeight * 0.22f));
-            Vector2 ledCentre = layout.ledCentre;
+            // Power LED: a bright core and soft glow over the photo's dull red one.
+            Vector2 led = PhotoToWindow(photoLed);
+            float glowSize = 44.0f * photoScale;
             float pulse = 0.85f + 0.15f * Mathf.Sin(Time.unscaledTime * 2.0f);
             Color previousColor = GUI.color;
             GUI.color = new Color(1.0f, 0.25f, 0.12f, pulse);
-            GUI.DrawTexture(new Rect(ledCentre.x - ledSize * 1.5f, ledCentre.y - ledSize * 1.5f, ledSize * 3.0f, ledSize * 3.0f), ledTexture);
+            GUI.DrawTexture(new Rect(led.x - glowSize * 0.5f, led.y - glowSize * 0.5f, glowSize, glowSize), ledTexture);
             GUI.color = previousColor;
 
             if (!showControlPanel)
@@ -608,23 +507,39 @@ namespace Game4Upgrade
                 return;
             }
 
-            DrawKnob(layout.sfxCentre, layout.knobSize, AudioLevels.Sfx, "SFX", Mathf.RoundToInt(layout.smallLabelSize));
-            DrawKnob(layout.musicCentre, layout.knobSize, AudioLevels.Music, "MUSIC", Mathf.RoundToInt(layout.smallLabelSize));
-            DrawPowerButton(layout);
+            DrawKnob(PhotoToWindow(photoKnobs[0]), AudioLevels.Sfx, "SFX");
+            DrawKnob(PhotoToWindow(photoKnobs[1]), AudioLevels.Music, "MUSIC");
+            DrawPowerButton();
+        }
+
+        // A knob turned to the current value, covering the photo's own knob, with its label below.
+        private void DrawKnob(Vector2 centre, float value, string label)
+        {
+            float size = photoKnobRadius * 2.0f * photoScale;
+
+            Matrix4x4 previousMatrix = GUI.matrix;
+            GUIUtility.RotateAroundPivot(Mathf.Lerp(knobMinAngle, knobMaxAngle, value), centre);
+            GUI.DrawTexture(new Rect(centre.x - size * 0.5f, centre.y - size * 0.5f, size, size), knobTexture);
+            GUI.matrix = previousMatrix;
+
+            float labelTop = photoRect.y + photoKnobLabelTop * photoScale;
+            int labelSize = Mathf.Max(8, Mathf.FloorToInt(photoKnobLabelHeight * photoScale / 8.0f) * 8);
+            RetroUi.Text(new Rect(centre.x - size, labelTop, size * 2.0f, labelSize), label, labelSize, labelColor, TextAnchor.UpperCenter, false);
         }
 
         // ------------------------------------------------------------------------------------------
         // Power button: switches the TV off (short animation, sound fades out) and then quits
         // ------------------------------------------------------------------------------------------
 
-        private static Rect PowerHitRect(BottomLayout layout)
+        private Rect PowerHitRect()
         {
-            float size = layout.powerSize * 1.2f;
-            return new Rect(layout.powerCentre.x - size * 0.5f, layout.powerCentre.y - size * 0.5f, size, size);
+            Rect rect = PhotoToWindow(photoPowerButton);
+            float grow = 3.0f * photoScale;
+            return new Rect(rect.x - grow, rect.y - grow, rect.width + 2.0f * grow, rect.height + 2.0f * grow);
         }
 
         // Click to switch off. Pressing and then dragging away before letting go cancels, like any button.
-        private void HandlePowerButton(BottomLayout layout)
+        private void HandlePowerButton()
         {
             powerControlId = GUIUtility.GetControlID(FocusType.Passive);
             if (PoweringOff)
@@ -632,7 +547,7 @@ namespace Game4Upgrade
                 return;
             }
 
-            Rect hit = PowerHitRect(layout);
+            Rect hit = PowerHitRect();
             Event current = Event.current;
             switch (current.GetTypeForControl(powerControlId))
             {
@@ -658,27 +573,36 @@ namespace Game4Upgrade
             }
         }
 
-        private void DrawPowerButton(BottomLayout layout)
+        // The photo already has the button; this adds the feedback: a warm tint and a glowing symbol under the mouse,
+        // a dark tint while pressed, and the symbol stays lit while the TV switches off.
+        private void DrawPowerButton()
         {
-            bool hover = !PoweringOff && PowerHitRect(layout).Contains(Event.current.mousePosition);
+            bool hover = !PoweringOff && PowerHitRect().Contains(Event.current.mousePosition);
             bool pressed = hover && GUIUtility.hotControl == powerControlId;
-
-            float size = layout.powerSize;
-            float drop = pressed ? Mathf.Max(1.0f, Mathf.Round(size * 0.05f)) : 0.0f;
-            Rect body = new Rect(layout.powerCentre.x - size * 0.5f, layout.powerCentre.y - size * 0.5f + drop, size, size);
+            if (!hover && !PoweringOff)
+            {
+                return;
+            }
 
             Color previousColor = GUI.color;
-            GUI.color = pressed ? new Color(0.7f, 0.7f, 0.7f, 1.0f) : Color.white;
-            GUI.DrawTexture(body, powerBodyTexture);
+            Rect face = PhotoToWindow(photoPowerFace);
+            if (pressed)
+            {
+                GUI.color = new Color(0.0f, 0.0f, 0.0f, 0.35f);
+                GUI.DrawTexture(face, roundedTexture);
+            }
+            else if (hover)
+            {
+                GUI.color = new Color(1.0f, 0.45f, 0.3f, 0.14f);
+                GUI.DrawTexture(face, roundedTexture);
+            }
 
-            // The symbol glows red-orange under the mouse.
-            GUI.color = hover ? new Color(1.0f, 0.4f, 0.25f, 1.0f) : new Color(0.62f, 0.62f, 0.66f, 1.0f);
-            GUI.DrawTexture(new Rect(body.x + size * 0.14f, body.y + size * 0.14f, size * 0.72f, size * 0.72f), powerIconTexture);
+            // The symbol texture is drawn so its ring lands exactly on the engraved one.
+            Vector2 symbol = PhotoToWindow(photoPowerSymbol);
+            float iconSize = 46.5f * photoScale;
+            GUI.color = pressed ? new Color(1.0f, 0.7f, 0.55f, 1.0f) : new Color(1.0f, 0.4f, 0.25f, 0.95f);
+            GUI.DrawTexture(new Rect(symbol.x - iconSize * 0.5f, symbol.y - iconSize * 0.5f, iconSize, iconSize), powerIconTexture);
             GUI.color = previousColor;
-
-            int labelSize = Mathf.RoundToInt(layout.smallLabelSize);
-            RetroUi.Text(new Rect(layout.powerCentre.x - size, layout.powerCentre.y + size * 0.78f, size * 2.0f, labelSize * 1.6f), "POWER",
-                labelSize, labelColor, TextAnchor.UpperCenter, false);
         }
 
         private void UpdatePowerOff()
@@ -758,55 +682,22 @@ namespace Game4Upgrade
             RetroUi.Fill(band, new Color(1.0f, 1.0f, 1.0f, whiteness * alpha));
         }
 
-        // Knob body turned to the current value, with a ring of tick marks that light up to that value.
-        private void DrawKnob(Vector2 centre, float size, float value, string label, int labelSize)
-        {
-            float tickRadius = size * 0.64f;
-            float tick = Mathf.Max(2.0f, Mathf.Round(size * 0.05f));
-            Color lit = new Color(1.0f, 0.82f, 0.25f, 1.0f);
-            Color dim = new Color(0.3f, 0.3f, 0.33f, 1.0f);
-            for (int i = 0; i <= 10; i++)
-            {
-                float t = i / 10.0f;
-                float angle = Mathf.Lerp(knobMinAngle, knobMaxAngle, t) * Mathf.Deg2Rad;
-                Vector2 point = centre + new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle)) * tickRadius;
-                RetroUi.Fill(new Rect(Mathf.Round(point.x - tick * 0.5f), Mathf.Round(point.y - tick * 0.5f), tick, tick),
-                    t <= value + 0.001f ? lit : dim);
-            }
-
-            Matrix4x4 previousMatrix = GUI.matrix;
-            GUIUtility.RotateAroundPivot(Mathf.Lerp(knobMinAngle, knobMaxAngle, value), centre);
-            GUI.DrawTexture(new Rect(centre.x - size * 0.5f, centre.y - size * 0.5f, size, size), knobTexture);
-            GUI.matrix = previousMatrix;
-
-            RetroUi.Text(new Rect(centre.x - size, centre.y + size * 0.78f, size * 2.0f, labelSize * 1.6f), label,
-                labelSize, labelColor, TextAnchor.UpperCenter, false);
-        }
-
         // ------------------------------------------------------------------------------------------
-        // Textures, generated once on first draw
+        // Small textures, generated once on first draw
         // ------------------------------------------------------------------------------------------
 
         private void EnsureTextures()
         {
-            if (casingTexture != null)
+            if (knobTexture != null)
             {
                 return;
             }
 
-            casingTexture = CreateCasingTexture();
-            sheenTexture = CreateSheenTexture();
-            shadeTexture = CreateShadeTexture();
-            stripTop = CreateStripTexture(true, topLight);
-            stripBottom = CreateStripTexture(true, bottomLight);
-            stripSide = CreateStripTexture(false, sideLight);
-            cornerTop = CreateCornerTexture(topLight);
-            cornerBottom = CreateCornerTexture(bottomLight);
             glareTexture = CreateGlareTexture();
             ledTexture = CreateLedTexture();
             knobTexture = CreateKnobTexture();
-            powerBodyTexture = CreatePowerBodyTexture();
             powerIconTexture = CreatePowerIconTexture();
+            roundedTexture = CreateRoundedRectTexture();
         }
 
         private static Texture2D NewTexture(int width, int height, TextureWrapMode wrap, FilterMode filter)
@@ -815,142 +706,6 @@ namespace Game4Upgrade
             texture.wrapMode = wrap;
             texture.filterMode = filter;
             texture.hideFlags = HideFlags.HideAndDontSave;
-            return texture;
-        }
-
-        private static Texture2D CreateCasingTexture()
-        {
-            const int size = 128;
-            Texture2D texture = NewTexture(size, size, TextureWrapMode.Repeat, FilterMode.Point);
-            System.Random random = new System.Random(7);
-            Color[] pixels = new Color[size * size];
-            for (int i = 0; i < pixels.Length; i++)
-            {
-                float grain = ((float)random.NextDouble() - 0.5f) * 0.03f;
-                pixels[i] = new Color(casingColor.r + grain, casingColor.g + grain, casingColor.b + grain, 1.0f);
-            }
-            texture.SetPixels(pixels);
-            texture.Apply();
-            return texture;
-        }
-
-        // Soft white highlight from the upper left, so the plastic looks glossy instead of flat.
-        private static Texture2D CreateSheenTexture()
-        {
-            const int size = 64;
-            Texture2D texture = NewTexture(size, size, TextureWrapMode.Clamp, FilterMode.Bilinear);
-            Color[] pixels = new Color[size * size];
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    float dx = (x + 0.5f) / size - 0.28f;
-                    float dy = ((y + 0.5f) / size - 0.9f) * 1.3f;
-                    float falloff = Mathf.Clamp01(1.0f - Mathf.Sqrt(dx * dx + dy * dy) / 0.8f);
-                    pixels[y * size + x] = new Color(1.0f, 1.0f, 1.0f, 0.1f * falloff * falloff);
-                }
-            }
-            texture.SetPixels(pixels);
-            texture.Apply();
-            return texture;
-        }
-
-        // Black overlay that is clear in the middle of the window and darker towards its corners.
-        private static Texture2D CreateShadeTexture()
-        {
-            const int size = 64;
-            Texture2D texture = NewTexture(size, size, TextureWrapMode.Clamp, FilterMode.Bilinear);
-            Color[] pixels = new Color[size * size];
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    float nx = (x + 0.5f) / size * 2.0f - 1.0f;
-                    float ny = (y + 0.5f) / size * 2.0f - 1.0f;
-                    float distance = Mathf.Sqrt(nx * nx + ny * ny) / 1.41421356f;
-                    pixels[y * size + x] = new Color(0.0f, 0.0f, 0.0f, 0.45f * Mathf.SmoothStep(0.0f, 1.0f, Mathf.Clamp01((distance - 0.35f) / 0.65f)));
-                }
-            }
-            texture.SetPixels(pixels);
-            texture.Apply();
-            return texture;
-        }
-
-        // Brightness of the bevel from t = 0 (touching the glass) to t = 1 (where it meets the flat casing): a dark
-        // inner lip, a slope that catches the light (more or less depending on the side), then back to the casing colour.
-        private static float BevelLevel(float t, float light)
-        {
-            float peak = bevelPeak * light;
-            if (t < 0.25f)
-            {
-                return Mathf.Lerp(0.003f, 0.02f, t / 0.25f);
-            }
-            if (t < 0.80f)
-            {
-                return Mathf.Lerp(0.02f, peak, Mathf.SmoothStep(0.0f, 1.0f, (t - 0.25f) / 0.55f));
-            }
-            return Mathf.Lerp(peak, casingColor.r, (t - 0.80f) / 0.20f);
-        }
-
-        private static Color BevelColor(float t, float light)
-        {
-            float level = BevelLevel(t, light);
-            return new Color(level, level, level * 1.08f, 1.0f);
-        }
-
-        // Straight piece of the bevel. Horizontal: t runs up from the bottom row; vertical: t runs right from the left column.
-        private static Texture2D CreateStripTexture(bool horizontal, float light)
-        {
-            const int length = 64;
-            const int thickness = 4;
-            Texture2D texture = horizontal
-                ? NewTexture(thickness, length, TextureWrapMode.Clamp, FilterMode.Bilinear)
-                : NewTexture(length, thickness, TextureWrapMode.Clamp, FilterMode.Bilinear);
-
-            Color[] pixels = new Color[length * thickness];
-            for (int i = 0; i < length; i++)
-            {
-                Color color = BevelColor((i + 0.5f) / length, light);
-                for (int j = 0; j < thickness; j++)
-                {
-                    int index = horizontal ? i * thickness + j : j * length + i;
-                    pixels[index] = color;
-                }
-            }
-            texture.SetPixels(pixels);
-            texture.Apply();
-            return texture;
-        }
-
-        // Top-left corner of the bevel; the arc is centred in the bottom-right of the tile. Inside the arc it is clear
-        // (the glass), then comes the bevel, and beyond the bevel it is solid casing colour, which hides the square corner
-        // of the camera picture. The light fades from the side value (left edge) to edgeLight (top edge) along the arc.
-        private static Texture2D CreateCornerTexture(float edgeLight)
-        {
-            int size = cornerTextureSize;
-            Texture2D texture = NewTexture(size, size, TextureWrapMode.Clamp, FilterMode.Bilinear);
-            float innerRadius = size / (1.0f + lipRatio);
-            float outerRadius = size;
-
-            Color[] pixels = new Color[size * size];
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    float dx = size - (x + 0.5f);
-                    float dy = y + 0.5f;
-                    float distance = Mathf.Sqrt(dx * dx + dy * dy);
-                    float t = (distance - innerRadius) / (outerRadius - innerRadius);
-                    float angle = Mathf.Atan2(dy, dx) / (Mathf.PI * 0.5f);
-                    float light = Mathf.Lerp(sideLight, edgeLight, Mathf.Clamp01(angle));
-
-                    Color color = t >= 1.0f ? casingColor : BevelColor(Mathf.Max(0.0f, t), light);
-                    color.a = Mathf.Clamp01(distance - innerRadius + 0.5f);
-                    pixels[y * size + x] = color;
-                }
-            }
-            texture.SetPixels(pixels);
-            texture.Apply();
             return texture;
         }
 
@@ -988,8 +743,8 @@ namespace Game4Upgrade
                     float nx = (x + 0.5f) / size * 2.0f - 1.0f;
                     float ny = (y + 0.5f) / size * 2.0f - 1.0f;
                     float distance = Mathf.Sqrt(nx * nx + ny * ny);
-                    float halo = Mathf.Pow(Mathf.Clamp01(1.0f - distance), 2.0f) * 0.45f;
-                    float core = 1.0f - Mathf.Clamp01((distance - 0.17f) / 0.04f);
+                    float halo = Mathf.Pow(Mathf.Clamp01(1.0f - distance), 2.0f) * 0.5f;
+                    float core = 1.0f - Mathf.Clamp01((distance - 0.28f) / 0.05f);
                     pixels[y * size + x] = new Color(1.0f, 1.0f, 1.0f, Mathf.Max(halo, core));
                 }
             }
@@ -998,33 +753,24 @@ namespace Game4Upgrade
             return texture;
         }
 
-        // Rounded square button body with a dark rim, lit from the upper left.
-        private static Texture2D CreatePowerBodyTexture()
+        // White rounded rectangle (twice as wide as tall); tinted with GUI.color when drawn over the power button's face.
+        private static Texture2D CreateRoundedRectTexture()
         {
-            const int size = 64;
-            const float half = 0.88f;
-            const float cornerRadius = 0.3f;
-            Texture2D texture = NewTexture(size, size, TextureWrapMode.Clamp, FilterMode.Bilinear);
-            float texel = 2.0f / size;
-
-            Color[] pixels = new Color[size * size];
-            for (int y = 0; y < size; y++)
+            const int width = 128;
+            const int height = 64;
+            const float radius = 16.0f;
+            Texture2D texture = NewTexture(width, height, TextureWrapMode.Clamp, FilterMode.Bilinear);
+            Color[] pixels = new Color[width * height];
+            for (int y = 0; y < height; y++)
             {
-                for (int x = 0; x < size; x++)
+                for (int x = 0; x < width; x++)
                 {
-                    float nx = (x + 0.5f) / size * 2.0f - 1.0f;
-                    float ny = (y + 0.5f) / size * 2.0f - 1.0f;
-
-                    // Signed distance to the rounded square: negative inside, positive outside.
-                    float qx = Mathf.Abs(nx) - (half - cornerRadius);
-                    float qy = Mathf.Abs(ny) - (half - cornerRadius);
+                    // Signed distance to the rounded rectangle, in texels: negative inside.
+                    float qx = Mathf.Abs(x + 0.5f - width * 0.5f) - (width * 0.5f - radius);
+                    float qy = Mathf.Abs(y + 0.5f - height * 0.5f) - (height * 0.5f - radius);
                     float outside = new Vector2(Mathf.Max(qx, 0.0f), Mathf.Max(qy, 0.0f)).magnitude;
-                    float distance = outside + Mathf.Min(Mathf.Max(qx, qy), 0.0f) - cornerRadius;
-
-                    float alpha = Mathf.Clamp01(0.5f - distance / texel);
-                    float lit = 0.5f + 0.5f * (-nx * 0.5f + ny * 0.5f);
-                    float level = distance > -0.1f ? 0.03f : Mathf.Lerp(0.14f, 0.30f, lit);
-                    pixels[y * size + x] = new Color(level, level, level * 1.1f, alpha);
+                    float distance = outside + Mathf.Min(Mathf.Max(qx, qy), 0.0f) - radius;
+                    pixels[y * width + x] = new Color(1.0f, 1.0f, 1.0f, Mathf.Clamp01(0.5f - distance));
                 }
             }
             texture.SetPixels(pixels);
@@ -1069,12 +815,15 @@ namespace Game4Upgrade
             return texture;
         }
 
-        // Dome-shaped knob lit from the upper left, with a light notch pointing up.
+        // A black rotary knob like the ones in the photo: a dome lit from the upper left, a ridged rim, a black outer
+        // ring and a light pointer line that points up.
         private static Texture2D CreateKnobTexture()
         {
-            const int size = 64;
+            const int size = 128;
             Texture2D texture = NewTexture(size, size, TextureWrapMode.Clamp, FilterMode.Bilinear);
+            float texel = 2.0f / size;
             Vector3 light = new Vector3(-0.5f, 0.6f, 0.62f).normalized;
+
             Color[] pixels = new Color[size * size];
             for (int y = 0; y < size; y++)
             {
@@ -1083,25 +832,37 @@ namespace Game4Upgrade
                     float nx = (x + 0.5f) / size * 2.0f - 1.0f;
                     float ny = (y + 0.5f) / size * 2.0f - 1.0f;
                     float distance = Mathf.Sqrt(nx * nx + ny * ny);
+                    float alpha = Mathf.Clamp01((1.0f - distance) / texel + 0.5f);
 
-                    float alpha = 1.0f - Mathf.Clamp01((distance - 0.93f) / 0.05f);
                     float level;
-                    if (distance > 0.84f)
+                    if (distance > 0.93f)
                     {
-                        level = 0.02f;
+                        level = 0.015f;
                     }
                     else
                     {
-                        Vector3 normal = new Vector3(nx, ny, Mathf.Sqrt(Mathf.Max(0.0f, 1.0f - distance * distance)));
-                        level = 0.10f + 0.38f * Mathf.Clamp01(Vector3.Dot(normal, light));
+                        Vector3 normal = new Vector3(nx * 0.7f, ny * 0.7f, Mathf.Sqrt(Mathf.Max(0.0f, 1.0f - distance * distance * 0.5f))).normalized;
+                        level = 0.06f + 0.16f * Mathf.Clamp01(Vector3.Dot(normal, light));
+                        if (distance > 0.74f)
+                        {
+                            level *= 1.0f + 0.35f * Mathf.Sin(Mathf.Atan2(ny, nx) * 40.0f);
+                        }
+                        else if (distance > 0.70f)
+                        {
+                            level = Mathf.Max(level, 0.17f);
+                        }
                     }
 
-                    if (Mathf.Abs(nx) < 0.07f && ny > 0.25f && ny < 0.78f)
+                    if (Mathf.Abs(nx) < 0.05f && ny > 0.22f && ny < 0.82f)
                     {
-                        level = 0.85f;
+                        level = 0.8f;
+                    }
+                    else if (Mathf.Abs(nx) < 0.1f && ny > 0.2f && ny < 0.84f)
+                    {
+                        level *= 0.5f;
                     }
 
-                    pixels[y * size + x] = new Color(level, level, level * 1.1f, alpha);
+                    pixels[y * size + x] = new Color(level, level, level * 1.05f, alpha);
                 }
             }
             texture.SetPixels(pixels);

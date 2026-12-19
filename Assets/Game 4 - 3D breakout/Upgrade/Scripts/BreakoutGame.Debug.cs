@@ -47,7 +47,7 @@ namespace Game4Upgrade
 
         public bool DebugAutoPlay { get; set; }
 
-        /// <summary>The CRT screen, so the panel can toggle the bezel, the screen effect and the control panel strip.</summary>
+        /// <summary>The CRT screen, so the panel can toggle the TV frame, the screen effect and the working knobs and power button.</summary>
         public CrtScreen DebugCrt
         {
             get { return crtScreen; }

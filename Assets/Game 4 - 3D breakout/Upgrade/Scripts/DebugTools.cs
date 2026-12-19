@@ -10,7 +10,7 @@ namespace Game4Upgrade
     /// Hotkeys work even while the panel is hidden:
     ///   1-4  apply an upgrade (paddle, slow time, extra balls, extra life)
     ///   F2   clear the level      F3  lose a life      F4  toggle auto-play
-    ///   F5   CRT bezel on/off     F6  control panel strip      F7  CRT screen effect on/off
+    ///   F5   CRT TV frame on/off  F6  working knobs + power   F7  CRT screen effect on/off
     /// </summary>
     public class DebugTools : MonoBehaviour
     {
@@ -282,8 +282,8 @@ namespace Game4Upgrade
             }
 
             Heading("CRT screen");
-            crt.Active = GUILayout.Toggle(crt.Active, "Bezel + curved glass  (F5)");
-            crt.ShowControlPanel = GUILayout.Toggle(crt.ShowControlPanel, "Control panel strip  (F6)");
+            crt.Active = GUILayout.Toggle(crt.Active, "TV frame + curved glass  (F5)");
+            crt.ShowControlPanel = GUILayout.Toggle(crt.ShowControlPanel, "Working knobs + power button  (F6)");
             crt.EffectsEnabled = GUILayout.Toggle(crt.EffectsEnabled, "Scanlines / glow effect  (F7)");
         }
 

@@ -18,6 +18,12 @@ namespace Game4Upgrade
             return crtScreen != null ? crtScreen.GlassRect : new Rect(0.0f, 0.0f, Screen.width, Screen.height);
         }
 
+        // Where text and menus go: the picture area pulled in from the TV screen's rounded, bulging border.
+        private Rect HudArea()
+        {
+            return crtScreen != null ? crtScreen.SafeRect : new Rect(0.0f, 0.0f, Screen.width, Screen.height);
+        }
+
         private static int ScaledSize(int size, float factor)
         {
             return Mathf.Max(8, Mathf.RoundToInt(size * factor / 8.0f) * 8);
@@ -25,7 +31,7 @@ namespace Game4Upgrade
 
         private void DrawHud()
         {
-            Rect area = ScreenArea();
+            Rect area = HudArea();
             int size = RetroUi.BaseSize(area);
 
             if (gameState == BreakoutGameState.Selecting)
