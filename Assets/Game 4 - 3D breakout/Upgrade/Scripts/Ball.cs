@@ -7,8 +7,16 @@ namespace Game4Upgrade
         public float maxVelocity = 20.0f;
         public float minVelocity = 15.0f;
 
+        [Header("Trail")]
+        [SerializeField] private float trailTime = 0.25f;
+        [SerializeField] private float trailWidth = 0.7f;
+        [SerializeField] private float trailAlpha = 0.6f;
+
+        private static Material trailMaterial;
+
         private Rigidbody body;
         private Paddle attachedPaddle;
+        private TrailRenderer trail;
 
         public bool IsAttached
         {
@@ -29,6 +37,49 @@ namespace Game4Upgrade
             body.isKinematic = true;
             body.constraints |= RigidbodyConstraints.FreezePositionY;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            CreateTrail();
+        }
+
+        private void CreateTrail()
+        {
+            if (trailMaterial == null)
+            {
+                Shader shader = Shader.Find("Sprites/Default");
+                if (shader == null)
+                {
+                    return;
+                }
+                trailMaterial = new Material(shader);
+            }
+
+            trail = gameObject.AddComponent<TrailRenderer>();
+            trail.sharedMaterial = trailMaterial;
+            trail.time = trailTime;
+            trail.startWidth = trailWidth;
+            trail.endWidth = 0.0f;
+            trail.minVertexDistance = 0.05f;
+            trail.alignment = LineAlignment.View;
+            trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            trail.receiveShadows = false;
+
+            Gradient gradient = new Gradient();
+            gradient.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0.0f), new GradientColorKey(new Color(0.75f, 0.9f, 1.0f), 1.0f) },
+                new[] { new GradientAlphaKey(trailAlpha, 0.0f), new GradientAlphaKey(0.0f, 1.0f) });
+            trail.colorGradient = gradient;
+            trail.emitting = false;
+        }
+
+        private void SetTrailEmitting(bool emitting)
+        {
+            if (trail == null)
+            {
+                return;
+            }
+
+            // Always start from a clean ribbon so it never smears from the paddle to the launch point.
+            trail.Clear();
+            trail.emitting = emitting;
         }
 
         private void Update()
@@ -49,12 +100,23 @@ namespace Game4Upgrade
                 body.linearVelocity = body.linearVelocity.normalized * minVelocity;
             }
 
-            if (!HasReportedLost && transform.position.z <= -3.0f)
+            if (transform.position.z <= -3.0f)
             {
-                HasReportedLost = true;
-                BreakoutGame.Instance.LostBall();
-                Destroy(gameObject);
+                Lose();
             }
+        }
+
+        /// <summary>Reports this ball as lost to the game and removes it (what happens when it falls off the bottom).</summary>
+        public void Lose()
+        {
+            if (HasReportedLost)
+            {
+                return;
+            }
+
+            HasReportedLost = true;
+            BreakoutGame.Instance.LostBall();
+            Destroy(gameObject);
         }
 
         public void AttachToPaddle(Paddle paddle)
@@ -64,6 +126,7 @@ namespace Game4Upgrade
             body.linearVelocity = Vector3.zero;
             body.isKinematic = true;
             transform.position = paddle.transform.position + Vector3.forward * 1.25f;
+            SetTrailEmitting(false);
         }
 
         public void Launch(Vector3 direction)
@@ -76,6 +139,7 @@ namespace Game4Upgrade
                 direction = Vector3.forward;
             }
             body.linearVelocity = direction.normalized * maxVelocity;
+            SetTrailEmitting(true);
         }
 
         public void BounceOffPaddle(Paddle paddle)

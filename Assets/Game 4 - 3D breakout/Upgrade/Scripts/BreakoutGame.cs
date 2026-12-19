@@ -7,7 +7,8 @@ namespace Game4Upgrade
     public enum BreakoutGameState { Selecting, Ready, Playing, Won, Lost }
     public enum BreakoutUpgrade { ExtendPaddle, SlowTime, ExtraBalls, ExtraLife }
 
-    public class BreakoutGame : MonoBehaviour
+    // Partial so the debug tools (BreakoutGame.Debug.cs) can live in their own file.
+    public partial class BreakoutGame : MonoBehaviour
     {
         public static BreakoutGame Instance { get; private set; }
 
@@ -23,8 +24,48 @@ namespace Game4Upgrade
         [SerializeField] private AudioClip upgradeSpawnSound;
         [SerializeField] private AudioClip upgradeCollectSound;
 
+        [Header("Visual effects")]
+        [SerializeField] private float brickShakeTrauma = 0.3f;
+        [SerializeField] private float brickShakeTraumaCap = 0.5f;
+        [SerializeField] private float lifeLostShakeTrauma = 0.8f;
+        [SerializeField] private float lifeLostFlashDuration = 0.5f;
+        [SerializeField] private float lifeLostFlashAlpha = 0.35f;
+        [SerializeField] private float introRowDelay = 0.08f;
+
+        [Header("Slow time effect")]
+        [SerializeField] private float slowTimeDuration = 8.0f;
+        [SerializeField] private float slowTimeScale = 0.7f;
+        [SerializeField] private float slowAudioPitch = 0.65f;
+        [SerializeField] private float slowVignetteAlpha = 0.65f;
+        [SerializeField] private float slowRampIn = 0.3f;
+        [SerializeField] private float slowRampOut = 0.5f;
+
+        [Header("Upgrade sounds (loaded from Resources/Game4UpgradeSfx if left empty)")]
+        [SerializeField] private float jingleVolume = 0.45f;
+        [SerializeField] private AudioClip slowTimeStartSound;
+        [SerializeField] private AudioClip slowTimeEndSound;
+        [SerializeField] private AudioClip paddleGrowSound;
+        [SerializeField] private AudioClip paddleShrinkSound;
+        [SerializeField] private AudioClip lifeGainedSound;
+        [SerializeField] private AudioClip lifeLostSound;
+        [SerializeField] private AudioClip gameOverSound;
+        [SerializeField] private AudioClip levelBeginSound;
+        [SerializeField] private AudioClip levelCompleteSound;
+        // Optional: a generated explosion plays if this is left empty.
+        [SerializeField] private AudioClip extraBallSplitSound;
+
+        [Header("Extra balls effect")]
+        [SerializeField] private float extraBallShakeTrauma = 0.55f;
+
         private const int maxLevels = 5;
+        private const int brickAudioSourceCount = 4;
+        // Semitone offsets (major scale, one octave) used to raise the brick sound as the combo grows.
+        private static readonly int[] comboSemitones = { 0, 2, 4, 5, 7, 9, 11, 12 };
         private const int startingLives = 3;
+        private const string sfxFolder = "Game4UpgradeSfx/";
+        private const float lifeGainedPulseDuration = 0.8f;
+        // Over-bright green (components above 1 saturate), so the paddle visibly glows green.
+        private static readonly Color healGlowColor = new Color(0.4f, 2.0f, 0.6f, 1.0f);
         private const string unlockedLevelKey = "BreakoutUpgradeUnlockedLevel";
 
         private BreakoutGameState gameState;
@@ -41,6 +82,18 @@ namespace Game4Upgrade
         private Coroutine slowTimeRoutine;
         private Coroutine paddleExtensionRoutine;
         private AudioSource audioSource;
+        private AudioSource[] brickAudioSources;
+        private int nextBrickAudioSource;
+        private int soundCombo;
+        private CameraShake cameraShake;
+        private Texture2D vignetteTexture;
+        private float[] brickBasePitch;
+        private float slowAmount;
+        private float globalPitch = 1.0f;
+        private AudioClip generatedSplit;
+        private float lifeLostFlashEndTime;
+        private float lifeGainedEndTime;
+        private float introEndTime;
         private readonly List<GameObject> powerUps = new List<GameObject>();
 
         public bool IsPlaying
@@ -60,6 +113,11 @@ namespace Game4Upgrade
             }
             audioSource.playOnAwake = false;
             audioSource.spatialBlend = 0.0f;
+            CreateBrickAudioSources();
+            LoadDefaultSounds();
+            OnAwakeDebug();
+            cameraShake = CameraShake.GetOrAdd(Camera.main);
+            vignetteTexture = CreateVignetteTexture();
             paddle = FindObjectOfType<Paddle>();
 
             if (paddle == null)
@@ -77,15 +135,32 @@ namespace Game4Upgrade
 
         private void Update()
         {
+            // Clicks on the debug panel must not launch the ball.
+            bool pointerOverDebugUi = false;
+            DebugUiBlocksLaunch(ref pointerOverDebugUi);
+
+            // Wait for the brick intro to finish so the ball can't hit bricks that are still dropping in.
             if (gameState == BreakoutGameState.Ready &&
-                (Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space)))
+                Time.unscaledTime >= introEndTime &&
+                ((Input.GetMouseButtonDown(0) && !pointerOverDebugUi) || Input.GetKeyDown(KeyCode.Space)))
             {
                 LaunchAttachedBalls();
             }
         }
 
+        private void OnDestroy()
+        {
+            if (vignetteTexture != null)
+            {
+                Destroy(vignetteTexture);
+            }
+        }
+
         private void OnGUI()
         {
+            DrawSlowVignette();
+            DrawLifeLostFlash();
+
             GUILayout.BeginArea(new Rect(16, 16, 300, 450), "3D Breakout", GUI.skin.window);
 
             if (gameState == BreakoutGameState.Selecting)
@@ -108,7 +183,12 @@ namespace Game4Upgrade
             }
             else
             {
+                // The status line flashes green for a moment after a life is gained.
+                float gainedPulse = Mathf.Clamp01((lifeGainedEndTime - Time.unscaledTime) / lifeGainedPulseDuration);
+                Color previousContentColor = GUI.contentColor;
+                GUI.contentColor = Color.Lerp(Color.white, new Color(0.35f, 1.0f, 0.45f), gainedPulse);
                 GUILayout.Label("Level: " + currentLevel + "    Lives: " + lives);
+                GUI.contentColor = previousContentColor;
                 GUILayout.Label("Bricks: " + blocksHit + "/" + totalBlocks);
                 GUILayout.Label("Power-ups: cyan paddle, blue slow, yellow balls, green life.");
 
@@ -159,6 +239,10 @@ namespace Game4Upgrade
             blocksHit = 0;
             consecutiveBlocks = 0;
             lifeLossHandled = false;
+            soundCombo = 0;
+            introEndTime = 0.0f;
+            lifeLostFlashEndTime = 0.0f;
+            lifeGainedEndTime = 0.0f;
             Time.timeScale = 1.0f;
             ResetTemporaryEffects();
             ClearBalls();
@@ -175,6 +259,7 @@ namespace Game4Upgrade
 
             gameState = BreakoutGameState.Ready;
             SpawnBall();
+            PlayJingle(levelBeginSound);
         }
 
         private void CreateLevel()
@@ -198,6 +283,13 @@ namespace Game4Upgrade
                     Transform block = Instantiate(blockPrefab, new Vector3(x, 1.0f, z), blockPrefab.rotation);
                     block.name = "Level " + currentLevel + " Block";
                     totalBlocks++;
+
+                    Block blockScript = block.GetComponent<Block>();
+                    if (blockScript != null)
+                    {
+                        float introTime = blockScript.PlayIntro(row * introRowDelay + Random.Range(0.0f, 0.06f));
+                        introEndTime = Mathf.Max(introEndTime, Time.unscaledTime + introTime + 0.05f);
+                    }
                 }
             }
         }
@@ -285,9 +377,14 @@ namespace Game4Upgrade
                 return;
             }
 
-            PlaySound(brickBreakSound);
             blocksHit++;
             consecutiveBlocks++;
+            soundCombo++;
+            PlayBrickSound();
+            if (cameraShake != null)
+            {
+                cameraShake.AddTrauma(brickShakeTrauma, brickShakeTraumaCap);
+            }
 
             float dropChance = Mathf.Min(0.65f, 0.12f + (consecutiveBlocks - 1) * 0.06f);
             if (Random.value < dropChance)
@@ -304,6 +401,7 @@ namespace Game4Upgrade
         public void PaddleBounced()
         {
             consecutiveBlocks = 0;
+            soundCombo = 0;
             PlaySound(paddleBounceSound);
         }
 
@@ -320,10 +418,145 @@ namespace Game4Upgrade
             }
         }
 
+        // The upgrade jingles are much louder than the impact sounds, so they play at a reduced volume.
+        private void PlayJingle(AudioClip clip)
+        {
+            if (clip != null)
+            {
+                audioSource.PlayOneShot(clip, jingleVolume);
+            }
+        }
+
+        private void LoadDefaultSounds()
+        {
+            ResolveClip(ref slowTimeStartSound, "jingles_NES15");
+            ResolveClip(ref slowTimeEndSound, "jingles_NES14");
+            ResolveClip(ref paddleGrowSound, "jingles_NES14");
+            ResolveClip(ref paddleShrinkSound, "jingles_NES15");
+            ResolveClip(ref lifeGainedSound, "jingles_NES12");
+            ResolveClip(ref lifeLostSound, "jingles_NES11");
+            ResolveClip(ref gameOverSound, "jingles_NES00");
+            ResolveClip(ref levelBeginSound, "jingles_STEEL02");
+            ResolveClip(ref levelCompleteSound, "jingles_STEEL02");
+        }
+
+        private static void ResolveClip(ref AudioClip clip, string resourceName)
+        {
+            if (clip != null)
+            {
+                return;
+            }
+
+            clip = Resources.Load<AudioClip>(sfxFolder + resourceName);
+            if (clip == null)
+            {
+                Debug.LogWarning("Missing sound: Resources/" + sfxFolder + resourceName);
+            }
+        }
+
+        private void CreateBrickAudioSources()
+        {
+            // A small pool, so each brick sound can have its own pitch without bending other sounds.
+            brickAudioSources = new AudioSource[brickAudioSourceCount];
+            brickBasePitch = new float[brickAudioSourceCount];
+            for (int i = 0; i < brickAudioSources.Length; i++)
+            {
+                brickBasePitch[i] = 1.0f;
+                GameObject child = new GameObject("Brick Audio " + i);
+                child.transform.SetParent(transform, false);
+                AudioSource source = child.AddComponent<AudioSource>();
+                source.playOnAwake = false;
+                source.spatialBlend = 0.0f;
+                source.volume = audioSource.volume;
+                source.outputAudioMixerGroup = audioSource.outputAudioMixerGroup;
+                brickAudioSources[i] = source;
+            }
+        }
+
+        private void PlayBrickSound()
+        {
+            if (brickBreakSound == null || brickAudioSources == null)
+            {
+                return;
+            }
+
+            int step = Mathf.Clamp(soundCombo - 1, 0, comboSemitones.Length - 1);
+            int index = nextBrickAudioSource;
+            AudioSource source = brickAudioSources[index];
+            nextBrickAudioSource = (nextBrickAudioSource + 1) % brickAudioSources.Length;
+            brickBasePitch[index] = Mathf.Pow(2.0f, comboSemitones[step] / 12.0f);
+            source.pitch = brickBasePitch[index] * globalPitch;
+            source.clip = brickBreakSound;
+            source.Play();
+        }
+
+        // Dark edges around the screen while time is slowed; fades in and out with the slowdown itself.
+        private void DrawSlowVignette()
+        {
+            if (Event.current.type != EventType.Repaint || vignetteTexture == null || slowAmount <= 0.001f)
+            {
+                return;
+            }
+
+            Color previousColor = GUI.color;
+            GUI.color = new Color(1.0f, 1.0f, 1.0f, slowAmount * slowVignetteAlpha);
+            GUI.DrawTexture(new Rect(0.0f, 0.0f, Screen.width, Screen.height), vignetteTexture);
+            GUI.color = previousColor;
+        }
+
+        // Black texture that is clear in the middle and gets darker towards the edges and corners.
+        private static Texture2D CreateVignetteTexture()
+        {
+            const int size = 128;
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.filterMode = FilterMode.Bilinear;
+
+            Color[] pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x + 0.5f) / size * 2.0f - 1.0f;
+                    float ny = (y + 0.5f) / size * 2.0f - 1.0f;
+                    float distance = Mathf.Sqrt(nx * nx + ny * ny) / 1.41421356f;
+                    float alpha = Mathf.SmoothStep(0.0f, 1.0f, Mathf.Clamp01((distance - 0.35f) / 0.65f));
+                    pixels[y * size + x] = new Color(0.0f, 0.0f, 0.0f, alpha);
+                }
+            }
+
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return texture;
+        }
+
+        private void DrawLifeLostFlash()
+        {
+            if (Event.current.type != EventType.Repaint || lifeLostFlashDuration <= 0.0f)
+            {
+                return;
+            }
+
+            float remaining = (lifeLostFlashEndTime - Time.unscaledTime) / lifeLostFlashDuration;
+            if (remaining <= 0.0f)
+            {
+                return;
+            }
+
+            Color previousColor = GUI.color;
+            GUI.color = new Color(0.9f, 0.05f, 0.05f, lifeLostFlashAlpha * remaining * remaining);
+            GUI.DrawTexture(new Rect(0.0f, 0.0f, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.color = previousColor;
+        }
+
         private void SpawnPowerUp(Vector3 position)
         {
             int upgradeCount = lives >= startingLives ? 3 : 4;
-            BreakoutUpgrade upgrade = (BreakoutUpgrade)Random.Range(0, upgradeCount);
+            SpawnPowerUp(position, (BreakoutUpgrade)Random.Range(0, upgradeCount));
+        }
+
+        private void SpawnPowerUp(Vector3 position, BreakoutUpgrade upgrade)
+        {
             Sprite icon = GetUpgradeIcon(upgrade);
             if (icon == null)
             {
@@ -350,7 +583,7 @@ namespace Game4Upgrade
             PowerUp powerUp = pickup.AddComponent<PowerUp>();
             powerUp.Initialize(upgrade);
             powerUps.Add(pickup);
-            PlaySound(upgradeSpawnSound);
+            PlayJingle(upgradeSpawnSound);
         }
 
         private Sprite GetUpgradeIcon(BreakoutUpgrade upgrade)
@@ -372,15 +605,19 @@ namespace Game4Upgrade
 
         public void CollectUpgrade(BreakoutUpgrade upgrade, GameObject pickup)
         {
-            powerUps.Remove(pickup);
-            PlaySound(upgradeCollectSound);
+            if (pickup != null)
+            {
+                powerUps.Remove(pickup);
+            }
 
+            // Each upgrade has its own pickup sound, so they are told apart by ear.
             switch (upgrade)
             {
                 case BreakoutUpgrade.ExtendPaddle:
-                    Vector3 scale = paddle.transform.localScale;
-                    scale.x = Mathf.Min(scale.x * 1.4f, basePaddleScaleX * 2.0f);
-                    paddle.transform.localScale = scale;
+                    PlayJingle(paddleGrowSound);
+                    FloatingIcon.Spawn(paddleUpgradeIcon, paddle.transform.position);
+                    // Grow from the paddle's target width so a second pickup mid-animation still stacks correctly.
+                    paddle.ExtendTo(Mathf.Min(paddle.TargetScaleX * 1.4f, basePaddleScaleX * 2.0f));
                     if (paddleExtensionRoutine != null)
                     {
                         StopCoroutine(paddleExtensionRoutine);
@@ -388,6 +625,7 @@ namespace Game4Upgrade
                     paddleExtensionRoutine = StartCoroutine(PaddleExtensionDuration());
                     break;
                 case BreakoutUpgrade.SlowTime:
+                    FloatingIcon.Spawn(slowTimeUpgradeIcon, paddle.transform.position);
                     if (slowTimeRoutine != null)
                     {
                         StopCoroutine(slowTimeRoutine);
@@ -395,30 +633,96 @@ namespace Game4Upgrade
                     slowTimeRoutine = StartCoroutine(SlowTime());
                     break;
                 case BreakoutUpgrade.ExtraBalls:
+                    PlayJingle(upgradeCollectSound);
                     SpawnExtraBalls();
                     break;
                 case BreakoutUpgrade.ExtraLife:
                     lives = Mathf.Min(lives + 1, startingLives);
+                    PlayLifeGainedEffects();
                     break;
             }
 
-            Destroy(pickup);
+            if (pickup != null)
+            {
+                Destroy(pickup);
+            }
         }
+
+        // Green paddle glow, floating heart, jingle and a green flash on the HUD lives line.
+        private void PlayLifeGainedEffects()
+        {
+            PlayJingle(lifeGainedSound);
+            paddle.GlowColor(healGlowColor);
+            FloatingIcon.Spawn(extraLifeUpgradeIcon, paddle.transform.position);
+            lifeGainedEndTime = Time.unscaledTime + lifeGainedPulseDuration;
+        }
+
+        // Implemented in BreakoutGame.Debug.cs, which only exists in the editor and development builds.
+        partial void OnAwakeDebug();
+        partial void DebugUiBlocksLaunch(ref bool blocked);
 
         private IEnumerator SlowTime()
         {
-            Time.timeScale = 0.7f;
-            Time.fixedDeltaTime = normalFixedDeltaTime * Time.timeScale;
-            yield return new WaitForSecondsRealtime(8.0f);
-            Time.timeScale = 1.0f;
-            Time.fixedDeltaTime = normalFixedDeltaTime;
+            // Only play the "power down" sound when time isn't already slowed (e.g. a second pickup).
+            if (slowAmount < 0.5f)
+            {
+                PlayJingle(slowTimeStartSound);
+            }
+            yield return RampSlowAmount(1.0f, slowRampIn);
+            yield return new WaitForSecondsRealtime(Mathf.Max(slowTimeDuration - slowRampIn, 0.0f));
+
+            PlayJingle(slowTimeEndSound);
+
+            yield return RampSlowAmount(0.0f, slowRampOut);
             slowTimeRoutine = null;
+        }
+
+        private IEnumerator RampSlowAmount(float target, float duration)
+        {
+            float start = slowAmount;
+            float elapsed = 0.0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                ApplySlowAmount(Mathf.Lerp(start, target, Easing.InOutCubic(elapsed / duration)));
+                yield return null;
+            }
+            ApplySlowAmount(target);
+        }
+
+        // One dial (0 = normal, 1 = fully slowed) drives game speed and the pitch of every sound together.
+        private void ApplySlowAmount(float amount)
+        {
+            slowAmount = Mathf.Clamp01(amount);
+            Time.timeScale = Mathf.Lerp(1.0f, slowTimeScale, slowAmount);
+            Time.fixedDeltaTime = normalFixedDeltaTime * Time.timeScale;
+            globalPitch = Mathf.Lerp(1.0f, slowAudioPitch, slowAmount);
+
+            audioSource.pitch = globalPitch;
+            for (int i = 0; i < brickAudioSources.Length; i++)
+            {
+                brickAudioSources[i].pitch = brickBasePitch[i] * globalPitch;
+            }
+        }
+
+        private AudioClip GetSplitClip()
+        {
+            if (extraBallSplitSound != null)
+            {
+                return extraBallSplitSound;
+            }
+            if (generatedSplit == null)
+            {
+                generatedSplit = ProceduralSfx.Explosion("Ball Split", 0.55f, 0.9f);
+            }
+            return generatedSplit;
         }
 
         private IEnumerator PaddleExtensionDuration()
         {
             yield return new WaitForSecondsRealtime(8.0f);
-            paddle.ResetPaddle(basePaddleScaleX);
+            PlayJingle(paddleShrinkSound);
+            paddle.ResetPaddle(basePaddleScaleX, false);
             paddleExtensionRoutine = null;
         }
 
@@ -450,8 +754,24 @@ namespace Game4Upgrade
                     }
 
                     extraBall.Launch(direction);
+                    WhiteFlash.GetOrAdd(extraBall.gameObject).Flash(0.3f);
                 }
+
+                PlaySplitEffects(existingBalls[i]);
                 return;
+            }
+        }
+
+        // Explosion burst, white flash, sound and a camera kick where the ball splits into three.
+        private void PlaySplitEffects(Ball source)
+        {
+            BurstEffect.Split(source.transform.position);
+            FloatingIcon.Spawn(extraBallsUpgradeIcon, source.transform.position);
+            WhiteFlash.GetOrAdd(source.gameObject).Flash(0.3f);
+            PlaySound(GetSplitClip());
+            if (cameraShake != null)
+            {
+                cameraShake.AddTrauma(extraBallShakeTrauma, 0.8f);
             }
         }
 
@@ -473,8 +793,16 @@ namespace Game4Upgrade
 
             lifeLossHandled = true;
             lives--;
+            soundCombo = 0;
+            lifeLostFlashEndTime = Time.unscaledTime + lifeLostFlashDuration;
+            if (cameraShake != null)
+            {
+                cameraShake.AddTrauma(lifeLostShakeTrauma);
+            }
+
             if (lives > 0)
             {
+                PlayJingle(lifeLostSound);
                 gameState = BreakoutGameState.Ready;
                 SpawnBall();
             }
@@ -483,6 +811,7 @@ namespace Game4Upgrade
                 gameState = BreakoutGameState.Lost;
                 ResetTemporaryEffects();
                 ClearPowerUps();
+                PlayJingle(gameOverSound);
             }
         }
 
@@ -499,6 +828,8 @@ namespace Game4Upgrade
             ResetTemporaryEffects();
             ClearBalls();
             ClearPowerUps();
+            // After the reset, so a slow-time pitch drop doesn't bend the fanfare.
+            PlayJingle(levelCompleteSound);
         }
 
         private void ReturnToLevelSelect()
@@ -523,8 +854,7 @@ namespace Game4Upgrade
                 paddleExtensionRoutine = null;
             }
 
-            Time.timeScale = 1.0f;
-            Time.fixedDeltaTime = normalFixedDeltaTime;
+            ApplySlowAmount(0.0f);
             if (paddle != null)
             {
                 paddle.ResetPaddle(basePaddleScaleX);
