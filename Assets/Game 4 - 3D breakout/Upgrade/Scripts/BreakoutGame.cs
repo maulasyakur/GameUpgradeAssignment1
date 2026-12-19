@@ -17,6 +17,11 @@ namespace Game4Upgrade
         [SerializeField] private Sprite slowTimeUpgradeIcon;
         [SerializeField] private Sprite extraBallsUpgradeIcon;
         [SerializeField] private Sprite extraLifeUpgradeIcon;
+        [SerializeField] private AudioClip brickBreakSound;
+        [SerializeField] private AudioClip paddleBounceSound;
+        [SerializeField] private AudioClip wallBounceSound;
+        [SerializeField] private AudioClip upgradeSpawnSound;
+        [SerializeField] private AudioClip upgradeCollectSound;
 
         private const int maxLevels = 5;
         private const int startingLives = 3;
@@ -35,6 +40,7 @@ namespace Game4Upgrade
         private bool lifeLossHandled;
         private Coroutine slowTimeRoutine;
         private Coroutine paddleExtensionRoutine;
+        private AudioSource audioSource;
         private readonly List<GameObject> powerUps = new List<GameObject>();
 
         public bool IsPlaying
@@ -47,6 +53,13 @@ namespace Game4Upgrade
             Instance = this;
             Time.timeScale = 1.0f;
             normalFixedDeltaTime = Time.fixedDeltaTime;
+            audioSource = GetComponent<AudioSource>();
+            if (audioSource == null)
+            {
+                audioSource = gameObject.AddComponent<AudioSource>();
+            }
+            audioSource.playOnAwake = false;
+            audioSource.spatialBlend = 0.0f;
             paddle = FindObjectOfType<Paddle>();
 
             if (paddle == null)
@@ -272,6 +285,7 @@ namespace Game4Upgrade
                 return;
             }
 
+            PlaySound(brickBreakSound);
             blocksHit++;
             consecutiveBlocks++;
 
@@ -290,6 +304,20 @@ namespace Game4Upgrade
         public void PaddleBounced()
         {
             consecutiveBlocks = 0;
+            PlaySound(paddleBounceSound);
+        }
+
+        public void WallBounced()
+        {
+            PlaySound(wallBounceSound);
+        }
+
+        private void PlaySound(AudioClip clip)
+        {
+            if (clip != null)
+            {
+                audioSource.PlayOneShot(clip);
+            }
         }
 
         private void SpawnPowerUp(Vector3 position)
@@ -322,6 +350,7 @@ namespace Game4Upgrade
             PowerUp powerUp = pickup.AddComponent<PowerUp>();
             powerUp.Initialize(upgrade);
             powerUps.Add(pickup);
+            PlaySound(upgradeSpawnSound);
         }
 
         private Sprite GetUpgradeIcon(BreakoutUpgrade upgrade)
@@ -344,6 +373,7 @@ namespace Game4Upgrade
         public void CollectUpgrade(BreakoutUpgrade upgrade, GameObject pickup)
         {
             powerUps.Remove(pickup);
+            PlaySound(upgradeCollectSound);
 
             switch (upgrade)
             {

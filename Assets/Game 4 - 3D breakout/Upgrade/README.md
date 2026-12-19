@@ -8,3 +8,5 @@
 - Bricks can drop random upgrades: extended paddle, slow time, extra balls, or an extra life.
 - Paddle extension and slow time last eight seconds; collecting another refreshes the timer.
 - Upgrade drop chances increase for consecutive brick hits and reset when the ball hits the paddle.
+- Impact sounds play when bricks break, the paddle bounces the ball, and the ball hits a wall.
+- NES01 plays when an upgrade spawns; NES03 plays when it is collected.

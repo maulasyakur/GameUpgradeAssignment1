@@ -189,6 +189,7 @@ GameObject:
   - component: {fileID: 206}
   - component: {fileID: 264}
   - component: {fileID: 148}
+  - component: {fileID: 500001}
   m_Layer: 0
   m_Name: Cube
   m_TagString: Untagged
@@ -208,6 +209,7 @@ GameObject:
   - component: {fileID: 207}
   - component: {fileID: 265}
   - component: {fileID: 149}
+  - component: {fileID: 500002}
   m_Layer: 0
   m_Name: Cube
   m_TagString: Untagged
@@ -243,6 +245,7 @@ GameObject:
   - component: {fileID: 208}
   - component: {fileID: 266}
   - component: {fileID: 150}
+  - component: {fileID: 500003}
   m_Layer: 0
   m_Name: Cube
   m_TagString: Untagged
@@ -1421,6 +1424,11 @@ MonoBehaviour:
   slowTimeUpgradeIcon: {fileID: 21300000, guid: ce85d0eb060ecf94182402615c7268bb, type: 3}
   extraBallsUpgradeIcon: {fileID: 21300000, guid: 402a4fff5778e3d4ea1e4ccf11e09d1b, type: 3}
   extraLifeUpgradeIcon: {fileID: 21300000, guid: 839cc9f6ef929934cbfead6c01bc965a, type: 3}
+  brickBreakSound: {fileID: 8300000, guid: e0ad12508975a6747bcdfd503e2ddf47, type: 3}
+  paddleBounceSound: {fileID: 8300000, guid: 0701184c5a3f8f3408e30127cdf5236d, type: 3}
+  wallBounceSound: {fileID: 8300000, guid: 60a029deb96b4af4090f0f347e8a712e, type: 3}
+  upgradeSpawnSound: {fileID: 8300000, guid: c5269c4925777914ebc581e4ab9dd3ba, type: 3}
+  upgradeCollectSound: {fileID: 8300000, guid: f8a240ef481010849aa5304e6970eb9b, type: 3}
 --- !u!114 &326
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4490,6 +4498,42 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 71fdc45d1c76ea647a5e62fb0fc7f037, type: 3}
+--- !u!114 &500001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 13}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9d3c4db9cf3d4a7783b7a89ee61af010, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!114 &500002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 14}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9d3c4db9cf3d4a7783b7a89ee61af010, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!114 &500003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 16}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9d3c4db9cf3d4a7783b7a89ee61af010, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
