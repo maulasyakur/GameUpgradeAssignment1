@@ -10,6 +10,7 @@ namespace Game4Upgrade
     /// Hotkeys work even while the panel is hidden:
     ///   1-4  apply an upgrade (paddle, slow time, extra balls, extra life)
     ///   F2   clear the level      F3  lose a life      F4  toggle auto-play
+    ///   F5   CRT bezel on/off     F6  control panel strip      F7  CRT screen effect on/off
     /// </summary>
     public class DebugTools : MonoBehaviour
     {
@@ -87,6 +88,23 @@ namespace Game4Upgrade
                 game.DebugAutoPlay = !game.DebugAutoPlay;
             }
 
+            CrtScreen crt = game.DebugCrt;
+            if (crt != null)
+            {
+                if (Input.GetKeyDown(KeyCode.F5))
+                {
+                    crt.Active = !crt.Active;
+                }
+                if (Input.GetKeyDown(KeyCode.F6))
+                {
+                    crt.ShowControlPanel = !crt.ShowControlPanel;
+                }
+                if (Input.GetKeyDown(KeyCode.F7))
+                {
+                    crt.EffectsEnabled = !crt.EffectsEnabled;
+                }
+            }
+
             ballCount = FindObjectsByType<Ball>(FindObjectsSortMode.None).Length;
             game.DebugAutoPlayTick();
         }
@@ -97,6 +115,9 @@ namespace Game4Upgrade
             {
                 return;
             }
+
+            // Lower depth is drawn on top: keep the panel above the game's HUD and the TV casing.
+            GUI.depth = -10;
 
             if (!visible)
             {
@@ -116,6 +137,7 @@ namespace Game4Upgrade
             DrawLevel();
             DrawPlayer();
             DrawEffects();
+            DrawCrt();
 
             GUILayout.EndScrollView();
             GUILayout.EndArea();
@@ -249,6 +271,20 @@ namespace Game4Upgrade
                 game.DebugHealGlow();
             }
             GUILayout.EndHorizontal();
+        }
+
+        private void DrawCrt()
+        {
+            CrtScreen crt = game.DebugCrt;
+            if (crt == null)
+            {
+                return;
+            }
+
+            Heading("CRT screen");
+            crt.Active = GUILayout.Toggle(crt.Active, "Bezel + curved glass  (F5)");
+            crt.ShowControlPanel = GUILayout.Toggle(crt.ShowControlPanel, "Control panel strip  (F6)");
+            crt.EffectsEnabled = GUILayout.Toggle(crt.EffectsEnabled, "Scanlines / glow effect  (F7)");
         }
 
         private static void Heading(string text)

@@ -54,6 +54,12 @@ namespace Game4Upgrade
         // Optional: a generated explosion plays if this is left empty.
         [SerializeField] private AudioClip extraBallSplitSound;
 
+        [Header("Background music (loaded from Resources/Game4UpgradeMusic if left empty)")]
+        [SerializeField] private AudioClip gameplayMusic;
+        [SerializeField] private AudioClip menuMusic;
+        // The tracks are about 10 dB louder than the sound effects, so they play well under them.
+        [SerializeField] private float musicBaseVolume = 0.3f;
+
         [Header("Extra balls effect")]
         [SerializeField] private float extraBallShakeTrauma = 0.55f;
 
@@ -63,6 +69,7 @@ namespace Game4Upgrade
         private static readonly int[] comboSemitones = { 0, 2, 4, 5, 7, 9, 11, 12 };
         private const int startingLives = 3;
         private const string sfxFolder = "Game4UpgradeSfx/";
+        private const string musicFolder = "Game4UpgradeMusic/";
         private const float lifeGainedPulseDuration = 0.8f;
         // Over-bright green (components above 1 saturate), so the paddle visibly glows green.
         private static readonly Color healGlowColor = new Color(0.4f, 2.0f, 0.6f, 1.0f);
@@ -86,6 +93,8 @@ namespace Game4Upgrade
         private int nextBrickAudioSource;
         private int soundCombo;
         private CameraShake cameraShake;
+        private CrtScreen crtScreen;
+        private MusicPlayer musicPlayer;
         private Texture2D vignetteTexture;
         private float[] brickBasePitch;
         private float slowAmount;
@@ -115,8 +124,11 @@ namespace Game4Upgrade
             audioSource.spatialBlend = 0.0f;
             CreateBrickAudioSources();
             LoadDefaultSounds();
+            musicPlayer = gameObject.AddComponent<MusicPlayer>();
+            musicPlayer.Setup(audioSource.outputAudioMixerGroup, musicBaseVolume);
             OnAwakeDebug();
             cameraShake = CameraShake.GetOrAdd(Camera.main);
+            crtScreen = CrtScreen.GetOrAdd(Camera.main);
             vignetteTexture = CreateVignetteTexture();
             paddle = FindObjectOfType<Paddle>();
 
@@ -135,14 +147,20 @@ namespace Game4Upgrade
 
         private void Update()
         {
-            // Clicks on the debug panel must not launch the ball.
-            bool pointerOverDebugUi = false;
-            DebugUiBlocksLaunch(ref pointerOverDebugUi);
+            UpdateMusic();
+
+            // Clicks on the debug panel, or on the TV casing (volume knobs), must not launch the ball.
+            bool pointerBlocked = false;
+            DebugUiBlocksLaunch(ref pointerBlocked);
+            if (crtScreen != null && !crtScreen.IsPointerInGlass())
+            {
+                pointerBlocked = true;
+            }
 
             // Wait for the brick intro to finish so the ball can't hit bricks that are still dropping in.
             if (gameState == BreakoutGameState.Ready &&
                 Time.unscaledTime >= introEndTime &&
-                ((Input.GetMouseButtonDown(0) && !pointerOverDebugUi) || Input.GetKeyDown(KeyCode.Space)))
+                ((Input.GetMouseButtonDown(0) && !pointerBlocked) || Input.GetKeyDown(KeyCode.Space)))
             {
                 LaunchAttachedBalls();
             }
@@ -160,69 +178,13 @@ namespace Game4Upgrade
         {
             DrawSlowVignette();
             DrawLifeLostFlash();
+            DrawHud();
 
-            GUILayout.BeginArea(new Rect(16, 16, 300, 450), "3D Breakout", GUI.skin.window);
-
-            if (gameState == BreakoutGameState.Selecting)
+            // The TV casing goes on last, so it also covers the square corners of the HUD and the full-picture effects.
+            if (crtScreen != null)
             {
-                GUILayout.Label("Choose an unlocked level:");
-                for (int level = 1; level <= maxLevels; level++)
-                {
-                    if (level <= unlockedLevel)
-                    {
-                        if (GUILayout.Button("Level " + level))
-                        {
-                            BeginLevel(level);
-                        }
-                    }
-                    else
-                    {
-                        GUILayout.Label("Level " + level + " - Locked");
-                    }
-                }
+                crtScreen.DrawFrame();
             }
-            else
-            {
-                // The status line flashes green for a moment after a life is gained.
-                float gainedPulse = Mathf.Clamp01((lifeGainedEndTime - Time.unscaledTime) / lifeGainedPulseDuration);
-                Color previousContentColor = GUI.contentColor;
-                GUI.contentColor = Color.Lerp(Color.white, new Color(0.35f, 1.0f, 0.45f), gainedPulse);
-                GUILayout.Label("Level: " + currentLevel + "    Lives: " + lives);
-                GUI.contentColor = previousContentColor;
-                GUILayout.Label("Bricks: " + blocksHit + "/" + totalBlocks);
-                GUILayout.Label("Power-ups: cyan paddle, blue slow, yellow balls, green life.");
-
-                if (gameState == BreakoutGameState.Ready)
-                {
-                    GUILayout.Label("Move the paddle, then click or press Space to launch.");
-                }
-                else if (gameState == BreakoutGameState.Won)
-                {
-                    GUILayout.Label("Level complete!");
-                    if (currentLevel < maxLevels && GUILayout.Button("Play next level"))
-                    {
-                        BeginLevel(currentLevel + 1);
-                    }
-                    if (GUILayout.Button("Level select"))
-                    {
-                        ReturnToLevelSelect();
-                    }
-                }
-                else if (gameState == BreakoutGameState.Lost)
-                {
-                    GUILayout.Label("No lives left.");
-                    if (GUILayout.Button("Try again"))
-                    {
-                        BeginLevel(currentLevel);
-                    }
-                    if (GUILayout.Button("Level select"))
-                    {
-                        ReturnToLevelSelect();
-                    }
-                }
-            }
-
-            GUILayout.EndArea();
         }
 
         private void BeginLevel(int level)
@@ -259,7 +221,7 @@ namespace Game4Upgrade
 
             gameState = BreakoutGameState.Ready;
             SpawnBall();
-            PlayJingle(levelBeginSound);
+            PlayMusicJingle(levelBeginSound);
         }
 
         private void CreateLevel()
@@ -414,7 +376,48 @@ namespace Game4Upgrade
         {
             if (clip != null)
             {
-                audioSource.PlayOneShot(clip);
+                audioSource.PlayOneShot(clip, AudioLevels.Sfx);
+            }
+        }
+
+        // "Out of Time" while a level is being played; "Puzzle Pieces" on the level select and the win / game over screens.
+        // The player ignores repeats, so this only crossfades when the wanted track actually changes.
+        private void UpdateMusic()
+        {
+            if (musicPlayer == null)
+            {
+                return;
+            }
+
+            bool inLevel = gameState == BreakoutGameState.Ready || gameState == BreakoutGameState.Playing;
+            musicPlayer.Play(inLevel ? gameplayMusic : menuMusic);
+        }
+
+        // Fanfares (level start, level complete, game over) sit on the Music knob; every other sound is on the SFX knob.
+        private void PlayMusicJingle(AudioClip clip)
+        {
+            if (clip != null)
+            {
+                audioSource.PlayOneShot(clip, jingleVolume * AudioLevels.Music);
+            }
+        }
+
+        /// <summary>Plays a short sample when a volume knob is released, so the new level can be heard.</summary>
+        public void PreviewVolume(bool music)
+        {
+            // With a track playing, the new music level is already audible; a fanfare on top would only be noise.
+            if (music && musicPlayer != null && musicPlayer.HasTrack)
+            {
+                return;
+            }
+
+            if (music)
+            {
+                PlayMusicJingle(levelBeginSound);
+            }
+            else
+            {
+                PlaySound(brickBreakSound);
             }
         }
 
@@ -423,7 +426,7 @@ namespace Game4Upgrade
         {
             if (clip != null)
             {
-                audioSource.PlayOneShot(clip, jingleVolume);
+                audioSource.PlayOneShot(clip, jingleVolume * AudioLevels.Sfx);
             }
         }
 
@@ -438,19 +441,21 @@ namespace Game4Upgrade
             ResolveClip(ref gameOverSound, "jingles_NES00");
             ResolveClip(ref levelBeginSound, "jingles_STEEL02");
             ResolveClip(ref levelCompleteSound, "jingles_STEEL02");
+            ResolveClip(ref gameplayMusic, "Three Red Hearts - Out of Time", musicFolder);
+            ResolveClip(ref menuMusic, "Three Red Hearts - Puzzle Pieces", musicFolder);
         }
 
-        private static void ResolveClip(ref AudioClip clip, string resourceName)
+        private static void ResolveClip(ref AudioClip clip, string resourceName, string folder = sfxFolder)
         {
             if (clip != null)
             {
                 return;
             }
 
-            clip = Resources.Load<AudioClip>(sfxFolder + resourceName);
+            clip = Resources.Load<AudioClip>(folder + resourceName);
             if (clip == null)
             {
-                Debug.LogWarning("Missing sound: Resources/" + sfxFolder + resourceName);
+                Debug.LogWarning("Missing sound: Resources/" + folder + resourceName);
             }
         }
 
@@ -486,6 +491,7 @@ namespace Game4Upgrade
             nextBrickAudioSource = (nextBrickAudioSource + 1) % brickAudioSources.Length;
             brickBasePitch[index] = Mathf.Pow(2.0f, comboSemitones[step] / 12.0f);
             source.pitch = brickBasePitch[index] * globalPitch;
+            source.volume = audioSource.volume * AudioLevels.Sfx;
             source.clip = brickBreakSound;
             source.Play();
         }
@@ -500,7 +506,7 @@ namespace Game4Upgrade
 
             Color previousColor = GUI.color;
             GUI.color = new Color(1.0f, 1.0f, 1.0f, slowAmount * slowVignetteAlpha);
-            GUI.DrawTexture(new Rect(0.0f, 0.0f, Screen.width, Screen.height), vignetteTexture);
+            GUI.DrawTexture(ScreenArea(), vignetteTexture);
             GUI.color = previousColor;
         }
 
@@ -545,7 +551,7 @@ namespace Game4Upgrade
 
             Color previousColor = GUI.color;
             GUI.color = new Color(0.9f, 0.05f, 0.05f, lifeLostFlashAlpha * remaining * remaining);
-            GUI.DrawTexture(new Rect(0.0f, 0.0f, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.DrawTexture(ScreenArea(), Texture2D.whiteTexture);
             GUI.color = previousColor;
         }
 
@@ -699,6 +705,10 @@ namespace Game4Upgrade
             globalPitch = Mathf.Lerp(1.0f, slowAudioPitch, slowAmount);
 
             audioSource.pitch = globalPitch;
+            if (musicPlayer != null)
+            {
+                musicPlayer.Pitch = globalPitch;
+            }
             for (int i = 0; i < brickAudioSources.Length; i++)
             {
                 brickAudioSources[i].pitch = brickBasePitch[i] * globalPitch;
@@ -811,7 +821,7 @@ namespace Game4Upgrade
                 gameState = BreakoutGameState.Lost;
                 ResetTemporaryEffects();
                 ClearPowerUps();
-                PlayJingle(gameOverSound);
+                PlayMusicJingle(gameOverSound);
             }
         }
 
@@ -829,7 +839,7 @@ namespace Game4Upgrade
             ClearBalls();
             ClearPowerUps();
             // After the reset, so a slow-time pitch drop doesn't bend the fanfare.
-            PlayJingle(levelCompleteSound);
+            PlayMusicJingle(levelCompleteSound);
         }
 
         private void ReturnToLevelSelect()
